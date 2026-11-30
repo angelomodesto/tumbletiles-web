@@ -4,6 +4,7 @@ import type { XmlParser } from './engine/xml'
 import { parseConfiguration } from './engine/xml'
 import { addConcrete, addTile, activateGlues } from './engine'
 import { allTiles, assignType, exportState, fillCells, initialState, loadState, moveSelectedTiles, moveState, pasteTiles, place, recordHistory, removeTiles, resize, selectCells, selectRegion, setTypes } from './simulatorState'
+import type { SimulatorState } from './simulatorState'
 const parser = new DOMParser() as unknown as XmlParser
 const types = [
   { id: 'blue', label: 'Blue & <one> "robot"', color: '#0066ff' },
@@ -124,7 +125,7 @@ describe('metadata-only edits', () => {
 })
 
 describe('review regressions: retain imported glues', () => {
-  it('keeps Cat glue labels through assignment and export, while untyped robots stay separate', async () => {
+  it('keeps Cat glue labels through type assignment and export', async () => {
     const { default: cat } = await import('../public/presets/Cat.xml?raw')
     const original = loadState(parseConfiguration(cat, parser))
     const ids = allTiles(original.board).map((t) => t.id)
@@ -133,11 +134,52 @@ describe('review regressions: retain imported glues', () => {
     expect(glues(typed)).toEqual(glues(original))
     const saved = loadState(parseConfiguration(exportState(typed), parser))
     expect(glues(saved)).toEqual(glues(original))
-    const restored = assignType(saved, allTiles(saved.board).map((t) => t.id))
-    expect(restored.board.polyominoes.map((p) => p.tiles.length).sort()).toEqual(original.board.polyominoes.map((p) => p.tiles.length).sort())
-    const positions = (s: typeof original) => allTiles(s.board).map((t) => [t.x, t.y]).sort()
-    expect(positions(moveState(restored, 'S'))).toEqual(positions(moveState(original, 'S')))
-    expect(allTiles(original.board).every((t) => t.typeId === undefined)).toBe(true)
+  })
+})
+
+describe('desktop files: one type per glued colour', () => {
+  const load = async (name: string) => {
+    const { default: xml } = await import(`../public/presets/${name}.xml?raw`)
+    return loadState(parseConfiguration(xml, parser))
+  }
+  const robots = (state: SimulatorState, color: string) => state.board.polyominoes.flatMap((p) => p.tiles).filter((t) => t.color?.toUpperCase() === color)
+  const groupSizes = (state: SimulatorState, color: string) => {
+    const ids = new Set(robots(state, color).map((t) => t.polyId))
+    return state.board.polyominoes.filter((p) => ids.has(p.id)).map((p) => p.tiles.length).sort((a, b) => b - a)
+  }
+
+  it('holds the purple bar in Cat together through tilts, as on the desktop', async () => {
+    let state = await load('Cat')
+    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Robot', '#85AFCD', '#CA736D', '#B767EC'])
+    expect(groupSizes(state, '#B767EC')).toEqual([6])
+    for (const direction of ['N', 'S', 'E', 'W', 'N'] as const) {
+      state = moveState(state, direction)
+      expect(groupSizes(state, '#B767EC')).toEqual([6])
+    }
+  })
+
+  it('leaves robots with no listed glue untyped and loose, like Cat\'s tan "None" robots', async () => {
+    const state = await load('Cat')
+    const tan = robots(state, '#B8B38D')
+    expect(tan).toHaveLength(26)
+    expect(tan.every((t) => t.typeId === undefined)).toBe(true)
+    expect(groupSizes(state, '#B8B38D').every((n) => n === 1)).toBe(true)
+  })
+
+  it('loads each Shuriken colour as one rigid piece', async () => {
+    const state = await load('Shuriken')
+    expect(groupSizes(state, '#B4E4CE')).toEqual([9])
+    expect(groupSizes(state, '#928975')).toEqual([9])
+  })
+
+  it('keeps the types a simulator export declares, with no colour types added', async () => {
+    const original = await load('Cat')
+    const ids = allTiles(original.board).filter((t) => !t.isConcrete).map((t) => t.id)
+    const untyped = assignType(original, ids)
+    const restored = loadState(parseConfiguration(exportState(untyped), parser))
+    expect(restored.board.robotTypes!.map((t) => t.id)).toEqual(original.board.robotTypes!.map((t) => t.id))
+    expect(allTiles(restored.board).every((t) => t.typeId === undefined)).toBe(true)
+    expect(restored.board.polyominoes.every((p) => p.tiles.length === 1)).toBe(true)
   })
 })
 

@@ -349,21 +349,30 @@ export default function Simulator({ state, setState }: { state: SimulatorState; 
   }
 
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
+    const observer = new ResizeObserver(() => {
       if (!panel.current || !grid.current || !message.current) return
       const panelStyle = getComputedStyle(panel.current)
       const gridStyle = getComputedStyle(grid.current)
       const messageStyle = getComputedStyle(message.current)
-      // contentRect excludes panel padding/borders. Reserve the grid border and
-      // the message's full height, margins and flex gap before sizing cells.
+      const px = (style: CSSStyleDeclaration, ...names: string[]) => names.reduce((sum, name) => sum + (parseFloat(style.getPropertyValue(name)) || 0), 0)
+      // Size from the panel's outer box, which scrollbars do not change. Sizing from the
+      // space inside the scrollbars made zooming jitter: a scrollbar appeared, the squares
+      // shrank to fit, the scrollbar went away, the squares grew back, and so on.
+      const outer = panel.current.getBoundingClientRect()
+      const inner = {
+        width: outer.width - px(panelStyle, 'padding-left', 'padding-right', 'border-left-width', 'border-right-width'),
+        height: outer.height - px(panelStyle, 'padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width'),
+      }
+      // Reserve the grid border and the message's full height, margins and flex gap.
       setPanelSize({
-        width: Math.max(0, entry.contentRect.width - parseFloat(gridStyle.borderLeftWidth) - parseFloat(gridStyle.borderRightWidth)),
-        height: Math.max(0, entry.contentRect.height - message.current.getBoundingClientRect().height
-          - parseFloat(messageStyle.marginTop) - parseFloat(messageStyle.marginBottom) - parseFloat(panelStyle.rowGap)
-          - parseFloat(gridStyle.borderTopWidth) - parseFloat(gridStyle.borderBottomWidth)),
+        width: Math.max(0, inner.width - px(gridStyle, 'border-left-width', 'border-right-width')),
+        height: Math.max(0, inner.height - message.current.getBoundingClientRect().height
+          - px(messageStyle, 'margin-top', 'margin-bottom') - px(panelStyle, 'row-gap')
+          - px(gridStyle, 'border-top-width', 'border-bottom-width')),
       })
     })
-    if (panel.current) observer.observe(panel.current)
+    // Watch the outer box only, so a scrollbar coming or going does not resize the board.
+    if (panel.current) observer.observe(panel.current, { box: 'border-box' })
     return () => observer.disconnect()
   }, [])
   useEffect(() => {

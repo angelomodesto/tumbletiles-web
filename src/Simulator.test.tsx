@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import Simulator from './Simulator.tsx'
 import { initialState } from './simulatorState'
@@ -207,5 +207,36 @@ describe('Simulator toolbar and board size', () => {
     const zoomIn = screen.getByRole('button', { name: 'Zoom in' }) as HTMLButtonElement
     for (let i = 0; i < 7; i++) fireEvent.click(zoomIn) // 1.25^7 is about 4.8x
     expect(zoomIn.disabled).toBe(false)
+  })
+})
+
+describe('Simulator board sizing', () => {
+  it('keeps the square size when a scrollbar appears, so zooming cannot jitter', () => {
+    // Capture the panel's size observer so the test can fire it the way the browser would.
+    const original = globalThis.ResizeObserver
+    let notify: ResizeObserverCallback = () => {}
+    let options: ResizeObserverOptions | undefined
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) { notify = callback }
+      observe(_target: Element, opts?: ResizeObserverOptions) { options = opts }
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    try {
+      const { container } = render(<Harness />)
+      const panel = container.querySelector('.editor-board-panel')!
+      // A 15 by 15 board in a 600 by 305 panel gets 20px squares (305 / 15, rounded down).
+      panel.getBoundingClientRect = () => ({ width: 600, height: 305 }) as DOMRect
+      const fire = (width: number, height: number) => act(() => notify([{ contentRect: { width, height } } as ResizeObserverEntry], {} as ResizeObserver))
+      const cell = () => screen.getByRole('group', { name: 'Simulation board' }).style.getPropertyValue('--cell')
+      expect(options).toEqual({ box: 'border-box' })
+      fire(600, 305)
+      expect(cell()).toBe('20px')
+      // A 15px scrollbar shrinks the space inside the panel but not its outer box.
+      fire(585, 290)
+      expect(cell()).toBe('20px')
+    } finally {
+      globalThis.ResizeObserver = original
+    }
   })
 })

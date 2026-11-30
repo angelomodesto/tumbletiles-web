@@ -23,6 +23,8 @@ export interface Configuration {
   tiles: ConfigTile[]
   robotTypes?: RobotType[]
   stickingRules?: StickingRule[]
+  /** Tiles the file lists but that could not be read: no location, or outside the board. */
+  skipped?: number
 }
 
 /** Anything that can turn a string of XML into a document. */
@@ -77,6 +79,7 @@ export function parseConfiguration(
   // editor's palette and have no position.
   const tileData = doc.getElementsByTagName('TileData')[0]
   const tiles: ConfigTile[] = []
+  let skipped = 0
 
   if (tileData !== undefined) {
     const tileNodes = tileData.getElementsByTagName('Tile')
@@ -84,13 +87,12 @@ export function parseConfiguration(
     for (let i = 0; i < tileNodes.length; i++) {
       const tile = tileNodes[i]
       const location = tile.getElementsByTagName('Location')[0]
-      if (location === undefined) continue
+      if (location === undefined) { skipped++; continue }
 
       const x = Number(location.getAttribute('x'))
       const y = Number(location.getAttribute('y'))
 
-      if (!Number.isInteger(x) || !Number.isInteger(y)) continue
-      if (x < 0 || x >= cols || y < 0 || y >= rows) continue
+      if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= cols || y < 0 || y >= rows) { skipped++; continue }
 
       // A glue of "0" means no glue, which is how the desktop app writes a blank.
       const glue = (tag: string) => {
@@ -135,7 +137,7 @@ export function parseConfiguration(
   if (tiles.some((tile) => tile.typeId && !robotTypes.some((t) => t.id === tile.typeId))) {
     throw new ConfigurationError('A robot refers to an unknown type.')
   }
-  return { cols, rows, glueFunction, tiles, robotTypes, stickingRules }
+  return { cols, rows, glueFunction, tiles, robotTypes, stickingRules, ...(skipped ? { skipped } : {}) }
 }
 
 /**

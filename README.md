@@ -115,15 +115,20 @@ component tests later will mean introducing a `jsdom` environment.
   view. When squares are drawn smaller than 12px, walls turn solid gray and grid
   lines drop, so walls stay visible.
 - **Configurations:** browse the thumbnail gallery, or import/export XML.
-  Previews come from the actual bundled XML, not separate image files.
+  Previews come from the actual bundled XML, not separate image files. If an
+  imported file has pieces outside the board or on an already-filled square, they
+  are skipped and a message says how many.
 - **Resize:** enter a width and height in the toolbar and choose **Resize**.
   There is no size cap. Boards over 40,000 squares show a note that drawing may be
   slow, and resizing or importing past 1,000,000 squares asks first. Coordinates, types,
   glues, and bonded groups are retained. A shrink that would hide or discard
   pieces is rejected with a message; delete those pieces first.
 - **Undo:** the last 30 simulation/edit operations can be undone, including
-  clearing, resizing and loading a configuration. State is retained when moving
-  between the simulator and tutorial within the page; reloads require an export.
+  clearing, resizing and loading a configuration. The board and its undo history
+  are kept when moving between the simulator and tutorial. Each page has its own
+  address (`#/tutorial`, `#/simulator`), so the browser's Back and Forward buttons
+  move between pages without losing the board. Reloads still require an export, so
+  once the board has been edited the browser asks before the tab is closed or reloaded.
 
 The landing page, demonstration frames and tutorial keep their existing design.
 Robot colors come from imported configurations or user-defined types; interface

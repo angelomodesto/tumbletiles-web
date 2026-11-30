@@ -12,8 +12,14 @@ import { TOOLS, TUTORIAL_SIZE } from './tutorialTools'
 import type { Tool } from './tutorialTools'
 import Simulator from './Simulator'
 import { initialState } from './simulatorState'
+import type { SimulatorState } from './simulatorState'
 import type { Direction } from './engine'
 import { addConcrete, addTile, createBoard, fromIndex, toIndex, tumble } from './engine'
+
+/** Which page the address names: #/tutorial, #/simulator, or the landing page. */
+function pageFromHash(): Page {
+  return location.hash === '#/simulator' ? 'simulator' : location.hash === '#/tutorial' ? 'tutorial' : 'home'
+}
 
 function App() {
   // State
@@ -31,25 +37,27 @@ function App() {
   const [tutorialHint, setTutorialHint] = useState('') // Explains why a click did nothing // Tracks whether the user has moved the tutorial robot
   const [visited, setVisited] = useState(hasVisited)
   const [simulator, setSimulator] = useState(initialState)
+  // Kept here, not in the simulator, so undo survives a visit to the tutorial.
+  const [simulatorHistory, setSimulatorHistory] = useState<SimulatorState[]>([])
 
-  /** Sends the viewer to the landing page from wherever they are. */
-  const goHome = () => {
+  /** Shows the landing page. */
+  const showHome = () => {
     resetTutorial()
     setShowTutorial(false)
     setShowDemo(false)
     setShowSimulator(false)
   }
 
-  /** Opens onboarding, which starts with the animation. */
-  const goToTutorial = () => {
+  /** Shows onboarding, which starts with the animation. */
+  const showOnboarding = () => {
     resetTutorial()
     setShowSimulator(false)
     setShowTutorial(false)
     setShowDemo(true)
   }
 
-  /** Opens the simulator, and remembers that onboarding has been seen. */
-  const goToSimulator = () => {
+  /** Shows the simulator, and remembers that onboarding has been seen. */
+  const showSimulatorPage = () => {
     resetTutorial()
     setShowDemo(false)
     setShowTutorial(false)
@@ -57,6 +65,36 @@ function App() {
     markVisited()
     setVisited(true)
   }
+
+  /**
+   * Each page has its own address (#/tutorial, #/simulator), so the browser's Back and
+   * Forward buttons move between pages inside the app instead of leaving it and losing
+   * the board. Opening an address directly shows that page too.
+   */
+  const show = (page: Page) => (page === 'simulator' ? showSimulatorPage : page === 'tutorial' ? showOnboarding : showHome)()
+  const navigate = (page: Page) => {
+    const url = page === 'home' ? location.pathname + location.search : `#/${page}`
+    if (pageFromHash() !== page) window.history.pushState(null, '', url)
+    show(page)
+  }
+  const goHome = () => navigate('home')
+  const goToTutorial = () => navigate('tutorial')
+  const goToSimulator = () => navigate('simulator')
+  useEffect(() => {
+    const onPop = () => show(pageFromHash())
+    if (pageFromHash() !== 'home') onPop()
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // Runs once: show() only sets state, so the first render's copy is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // Edits live only in this tab, so ask before the tab is closed, reloaded or left.
+  useEffect(() => {
+    if (!simulatorHistory.length) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [simulatorHistory.length])
 
   /**
    * Every screen is returned through here, so the header occupies exactly the
@@ -398,7 +436,7 @@ if (showTutorial) {
 
 
 
-  if (showSimulator) return shell('simulator', <Simulator state={simulator} setState={setSimulator} />)
+  if (showSimulator) return shell('simulator', <Simulator state={simulator} setState={setSimulator} history={simulatorHistory} setHistory={setSimulatorHistory} />)
 
  // Landing page
   return shell('home', (

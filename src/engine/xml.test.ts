@@ -156,3 +156,14 @@ describe('desktop-compatible blank labels', () => {
     expect(parseConfiguration(named, parser).tiles[0].label).toBe('A & <B>')
   })
 })
+
+describe('skipped tiles', () => {
+  it('counts tiles with no location or outside the board', () => {
+    const xml = `<TileConfiguration><BoardSize height="3" width="3" /><TileData>
+      <Tile><Location x="1" y="1" /></Tile><Tile><Location x="3" y="0" /></Tile><Tile><Location x="-1" y="0" /></Tile><Tile></Tile>
+    </TileData></TileConfiguration>`
+    const config = parseConfiguration(xml, parser)
+    expect(config.tiles).toHaveLength(1)
+    expect(config.skipped).toBe(3)
+  })
+})

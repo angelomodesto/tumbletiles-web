@@ -92,7 +92,11 @@ component tests later will mean introducing a `jsdom` environment.
 - **Bonds:** movement keeps existing same-type assemblies rigid and activates
   new bonds after a tumble. Applying a type, deleting or moving tiles rebuilds
   assemblies. Imported configurations are rebuilt using this same-type policy,
-  replacing saved cross-type or untyped assemblies. Directional glue labels and
+  replacing saved cross-type or untyped assemblies. Desktop files have no
+  types, so each color whose robots carry a glue the file lists becomes a type
+  named by its hex code (one color is one glue in every bundled preset); robots
+  with no listed glue, such as Cat's tan "None" robots, stay untyped and loose.
+  Directional glue labels and
   strengths are retained for export, but do not control this editor's bonds.
   The standalone legacy engine and tutorial retain their existing behavior.
   Appearance edits commit on blur or Enter, with one undo entry per field edit.

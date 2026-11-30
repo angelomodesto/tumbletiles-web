@@ -21,12 +21,30 @@ export function initialState(): SimulatorState {
 }
 export function loadState(config: Configuration): SimulatorState {
   const board = configurationToBoard(config)
-  if (!board.robotTypes?.length) board.robotTypes = initialState().board.robotTypes
+  if (!board.robotTypes?.length) board.robotTypes = [...initialState().board.robotTypes!, ...typesFromColors(board, config.glueFunction)]
   board.bondingMode = 'same-type'
   board.stickingRules = board.robotTypes!.map((type) => [type.id, type.id])
   const state = { board, glueFunction: { ...config.glueFunction }, commands: 0, lastCommand: null }
   reassemble(state)
   return state
+}
+/**
+ * Files from the desktop app have no robot types. There, robots stick through matching glue,
+ * and in the bundled presets one colour always carries one glue. So each colour whose robots
+ * carry a glue the file lists becomes a type, and same-type sticking holds the construction
+ * together. Robots with no listed glue (Cat's tan "None" robots) never stuck on the desktop,
+ * so they stay untyped and loose.
+ */
+function typesFromColors(board: Board, glueFunction: GlueFunction): RobotType[] {
+  const types = new Map<string, RobotType>()
+  for (const tile of board.polyominoes.flatMap((p) => p.tiles)) {
+    if (!tile.color || !tile.glues.some((glue) => Object.hasOwn(glueFunction, glue))) continue
+    const color = tile.color.toUpperCase()
+    const id = `color-${color.slice(1).toLowerCase()}`
+    if (!types.has(id)) types.set(id, { id, label: color, color })
+    tile.typeId = id
+  }
+  return [...types.values()]
 }
 export function moveState(state: SimulatorState, direction: Direction): SimulatorState {
   const next = structuredClone(state)

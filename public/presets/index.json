@@ -9,7 +9,7 @@
       "robots": 61,
       "walls": 130,
       "bytes": 38521,
-      "description": "A cat shape built from glued tiles."
+      "description": "Robots in a walled maze. The blue, red and purple pieces stick to their own color; the tan robots never stick."
     },
     {
       "id": "Cat2",
@@ -20,7 +20,7 @@
       "robots": 280,
       "walls": 480,
       "bytes": 149701,
-      "description": "A larger cat shape on a 75 by 75 board."
+      "description": "A bigger version of Cat, with more robots and two more colors."
     },
     {
       "id": "Reconfiguration",
@@ -31,7 +31,7 @@
       "robots": 5,
       "walls": 776,
       "bytes": 151515,
-      "description": "A reconfiguration instance used to verify the model."
+      "description": "A test board for reconfiguration: rearranging robots into a new layout using only tilts."
     },
     {
       "id": "ReconfigurationEmpty",
@@ -42,7 +42,7 @@
       "robots": 0,
       "walls": 776,
       "bytes": 150548,
-      "description": "The same reconfiguration board with the tiles cleared."
+      "description": "The Reconfiguration maze with the robots removed, so you can place your own."
     },
     {
       "id": "Relocation",
@@ -53,7 +53,7 @@
       "robots": 5,
       "walls": 590,
       "bytes": 115664,
-      "description": "A relocation instance used to verify the model."
+      "description": "A test board for relocation: getting one robot to a chosen square using only tilts."
     },
     {
       "id": "RelocationEmpty",
@@ -64,7 +64,7 @@
       "robots": 0,
       "walls": 590,
       "bytes": 114693,
-      "description": "The same relocation board with the tiles cleared."
+      "description": "The Relocation maze with the robots removed, so you can place your own."
     },
     {
       "id": "Shuriken",
@@ -75,7 +75,7 @@
       "robots": 18,
       "walls": 1283,
       "bytes": 252031,
-      "description": "A shuriken shape on a full 100 by 100 board."
+      "description": "Two colors of robots, each packed into a small walled chamber whose only exit is at the top. Tilt up to let them out."
     }
   ]
 }

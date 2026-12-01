@@ -29,26 +29,61 @@ export function loadState(config: Configuration): SimulatorState {
   return state
 }
 /**
- * Files from the desktop app have no robot types. There, robots stick through matching glue,
- * and in the bundled presets one colour always carries one glue. So each colour whose robots
- * carry a glue the file lists becomes a type, and same-type sticking holds the construction
- * together. Robots with no listed glue (Cat's tan "None" robots) never stuck on the desktop,
- * so they stay untyped and loose.
+ * Files from the desktop app have no robot types. There, robots stick through matching glue
+ * on the sides that face each other. A colour becomes a type only when two of its robots
+ * would stick to each other there: their north and south glues match, or their east and
+ * west glues do, and the file lists that glue. Same-type sticking then holds the
+ * construction together, as in Cat. Colours that only stick to a different colour, like
+ * Shuriken's two halves, and robots with no listed glue (Cat's tan "None" robots), stay
+ * untyped and loose, since one type per colour would weld them into blocks that never
+ * existed on the desktop.
  */
 function typesFromColors(board: Board, glueFunction: GlueFunction): RobotType[] {
+  const listed = (glue: string) => glue !== '' && Object.hasOwn(glueFunction, glue)
+  const sticksToItself = ([n, e, s, w]: Tile['glues']) => (listed(n) && n === s) || (listed(e) && e === w)
+  const robots = board.polyominoes.flatMap((p) => p.tiles).filter((tile) => tile.color)
+  const selfSticking = new Set(robots.filter((tile) => sticksToItself(tile.glues)).map((tile) => tile.color!.toUpperCase()))
   const types = new Map<string, RobotType>()
-  for (const tile of board.polyominoes.flatMap((p) => p.tiles)) {
-    if (!tile.color || !tile.glues.some((glue) => Object.hasOwn(glueFunction, glue))) continue
-    const color = tile.color.toUpperCase()
+  for (const tile of robots) {
+    const color = tile.color!.toUpperCase()
+    if (!selfSticking.has(color)) continue
     const id = `color-${color.slice(1).toLowerCase()}`
-    if (!types.has(id)) types.set(id, { id, label: color, color })
+    if (!types.has(id)) types.set(id, { id, label: uniqueName(colorName(color), types), color })
     tile.typeId = id
   }
   return [...types.values()]
 }
+
+/** A plain colour word for a hex colour, so imported types read "Blue", not "#85AFCD". */
+export function colorName(hex: string): string {
+  const value = parseInt(hex.replace('#', ''), 16)
+  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((c) => c / 255)
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), lightness = (max + min) / 2
+  const saturation = max === min ? 0 : (max - min) / (1 - Math.abs(2 * lightness - 1))
+  if (lightness < 0.15) return 'Black'
+  if (saturation < 0.15) return lightness < 0.2 ? 'Black' : lightness > 0.85 ? 'White' : 'Gray'
+  const hue = max === r ? 60 * (((g - b) / (max - min)) % 6) : max === g ? 60 * ((b - r) / (max - min) + 2) : 60 * ((r - g) / (max - min) + 4)
+  const degrees = (hue + 360) % 360
+  const names: [number, string][] = [[15, 'Red'], [45, 'Orange'], [70, 'Yellow'], [160, 'Green'], [195, 'Teal'], [255, 'Blue'], [290, 'Purple'], [335, 'Pink'], [360, 'Red']]
+  const name = names.find(([limit]) => degrees < limit)![1]
+  return name === 'Orange' && lightness < 0.4 ? 'Brown' : name
+}
+
+/** "Blue", then "Blue 2", "Blue 3" for further colours with the same name. */
+function uniqueName(name: string, types: Map<string, RobotType>): string {
+  const taken = new Set([...types.values()].map((type) => type.label))
+  if (!taken.has(name)) return name
+  let n = 2
+  while (taken.has(`${name} ${n}`)) n++
+  return `${name} ${n}`
+}
+/** A tilt that moves nothing returns the same state, so it is not counted and takes no undo step. */
 export function moveState(state: SimulatorState, direction: Direction): SimulatorState {
   const next = structuredClone(state)
   tumble(next.board, direction, { glueFunction: next.glueFunction })
+  const before = state.board.polyominoes.flatMap((p) => p.tiles)
+  const after = new Map(next.board.polyominoes.flatMap((p) => p.tiles).map((tile) => [tile.id, tile]))
+  if (before.every((tile) => after.get(tile.id)?.x === tile.x && after.get(tile.id)?.y === tile.y)) return state
   next.commands++
   next.lastCommand = direction
   return next

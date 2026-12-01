@@ -20,11 +20,11 @@ describe('walkthrough captions', () => {
     const reservedText = [...reserves].map((group) => group.textContent)
     for (let step = 2; step <= 6; step++) {
       fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
-      expect(screen.getByText(`Step ${step} of 6`)).toBeTruthy()
+      expect(screen.getByText(`Watch: step ${step} of 6`)).toBeTruthy()
       expect([...container.querySelectorAll('.demo-caption-reserve')].map((group) => group.textContent)).toEqual(reservedText)
     }
     fireEvent.click(screen.getByRole('button', { name: '↻ Replay' }))
-    expect(screen.getByText('Step 1 of 6')).toBeTruthy()
+    expect(screen.getByText('Watch: step 1 of 6')).toBeTruthy()
   })
 
   it('still reveals captions as robots animate, then clears them on Back', () => {

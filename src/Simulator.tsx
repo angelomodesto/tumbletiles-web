@@ -18,6 +18,7 @@ import {
 import type { SimulatorState } from './simulatorState'
 import PresetGallery from './PresetGallery'
 import TypeAppearanceEditor from './TypeAppearanceEditor'
+import { bondGap, bondStyle } from './bondStyle'
 import './Simulator.css'
 
 type Tool = 'robot' | 'wall' | 'erase' | 'select' | 'pan'
@@ -87,6 +88,14 @@ export default function Simulator({ state, setState, history: sharedHistory, set
   // Zoom in far enough to edit any board: at least 4x, or until cells reach their full size.
   const maxZoom = baseSize > 0 ? Math.max(4, MAX_CELL / baseSize) : 4
   const largeBoard = state.board.cols * state.board.rows > LARGE_BOARD_CELLS
+  const gap = bondGap(cellSize)
+  /** Whether the robot at (x, y) is bonded to a robot one square away: same group means stuck together. */
+  const bondedTo = (x: number, y: number, dx: number, dy: number, polyId: number) => {
+    const nx = x + dx, ny = y + dy
+    if (nx < 0 || ny < 0 || nx >= state.board.cols || ny >= state.board.rows) return false
+    const other = cells.get(ny * state.board.cols + nx)
+    return other !== undefined && !other.isConcrete && other.polyId === polyId
+  }
 
   function edit(action: (current: SimulatorState) => SimulatorState) {
     try {
@@ -594,7 +603,13 @@ export default function Simulator({ state, setState, history: sharedHistory, set
                     : ''
                 } ${previewCells.has(index) ? previewFits ? 'preview-cell' : 'preview-cell preview-blocked' : ''}`}
                 onFocus={() => { if (placing) setHover({ x, y }) }} // Keyboard users get the same preview
-                style={tile && !tile.isConcrete ? { backgroundColor: type?.color ?? tile.color ?? 'var(--color-robot)' } : undefined}
+                // Selected and preview squares keep their own rings; every other robot shows its bonds.
+                style={tile && !tile.isConcrete ? (selected.has(tile.id) || previewCells.has(index)
+                  ? { backgroundColor: type?.color ?? tile.color ?? 'var(--color-robot)' }
+                  : bondStyle(type?.color ?? tile.color ?? 'var(--color-robot)', {
+                    n: bondedTo(x, y, 0, -1, tile.polyId), e: bondedTo(x, y, 1, 0, tile.polyId),
+                    s: bondedTo(x, y, 0, 1, tile.polyId), w: bondedTo(x, y, -1, 0, tile.polyId),
+                  }, gap)) : undefined}
                 
                 onClick={() => {             
                   if (tool !== 'select' || isPasting || isMoving) clickCell(x, y) // Allows board clicks during Paste Mode or Move Mode

@@ -13,5 +13,5 @@ Note: at the time they were copied that repository carried no licence file, so
 redistribution terms are not stated. If the authors would prefer these were not
 included here, they will be removed.
 
-`x-monotonc repcator.xml` from the same directory is not included: its board is
-250 by 250, beyond this simulator's 100 by 100 limit.
+`x-monotonc repcator.xml` from the same directory is not included. It was left out
+when boards were capped at 100 by 100; the cap has since been removed.

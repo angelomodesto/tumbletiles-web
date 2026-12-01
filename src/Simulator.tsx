@@ -37,7 +37,13 @@ function confirmLargeBoard(cols: number, rows: number): boolean {
   if (cols * rows <= CONFIRM_BOARD_CELLS) return true
   return window.confirm(`A ${cols} × ${rows} board has ${(cols * rows).toLocaleString()} squares and may make this tab unresponsive. Continue?`)
 }
-export default function Simulator({ state, setState }: { state: SimulatorState; setState: Dispatch<SetStateAction<SimulatorState>> }) {
+export default function Simulator({ state, setState, history: sharedHistory, setHistory: setSharedHistory }: {
+  state: SimulatorState
+  setState: Dispatch<SetStateAction<SimulatorState>>
+  /** Undo history held by the parent, so it survives leaving the page. Optional: kept locally otherwise. */
+  history?: SimulatorState[]
+  setHistory?: Dispatch<SetStateAction<SimulatorState[]>>
+}) {
   const [tool, setTool] = useState<Tool>('robot')
   const [typeId, setTypeId] = useState(state.board.robotTypes?.[0]?.id ?? 'default')
   const [selection, setSelection] = useState<number[]>([])
@@ -48,7 +54,9 @@ export default function Simulator({ state, setState }: { state: SimulatorState; 
   // Ids, not copies: a tilt during Move Mode moves the pieces, and the move should follow them.
   const [movingIds, setMovingIds] = useState<number[]>([]) // The robots and walls chosen for moving
   const [hover, setHover] = useState<null | { x: number; y: number }>(null) // Square under the pointer while placing
-  const [history, setHistory] = useState<SimulatorState[]>([])
+  const [localHistory, setLocalHistory] = useState<SimulatorState[]>([])
+  const history = sharedHistory ?? localHistory
+  const setHistory = setSharedHistory ?? setLocalHistory
   const [error, setError] = useState('')
   const [zoom, setZoom] = useState(1)
   const [panelSize, setPanelSize] = useState({ width: 550, height: 520 })
@@ -112,6 +120,7 @@ export default function Simulator({ state, setState }: { state: SimulatorState; 
       setSelection([]) // Clears selected robots and walls
     }
     endPlacing() // Switching tools cancels Paste Mode and Move Mode
+    setError('') // An old message would otherwise outlive what it was about
     setTool(name)
   }
 
@@ -246,7 +255,12 @@ export default function Simulator({ state, setState }: { state: SimulatorState; 
 
 
   function load(config: Configuration) {
-    edit(() => loadState(config))
+    let next: SimulatorState
+    try { next = loadState(config) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load that board.'); return }
+    edit(() => next)
+    // Pieces outside the board, or on a square another piece already holds, cannot be placed.
+    const skipped = (config.skipped ?? 0) + config.tiles.length - allTiles(next.board).length
+    if (skipped > 0) setError(`Loaded, but ${skipped} ${skipped === 1 ? 'piece was' : 'pieces were'} skipped: outside the board or on a square that was already filled.`)
     setTypeId(config.robotTypes?.[0]?.id ?? 'default')
     setSelection([]) // Clears selected robots and walls
     setSelectedCells([]) // Clears highlighted board squares
@@ -398,6 +412,7 @@ export default function Simulator({ state, setState }: { state: SimulatorState; 
       if (event.key === 'Escape') {
         clearSelection() // Clears selected robots, walls, and highlighted squares
         endPlacing() // Cancels Paste Mode and Move Mode
+        setError('') // Cancelling also dismisses a "Cannot paste/move here" message
       }
       if ((event.key === 'Delete' || event.key === 'Backspace') && selection.length) {
         event.preventDefault(); edit((current) => removeTiles(current, selection)); clearSelection()
@@ -461,7 +476,7 @@ export default function Simulator({ state, setState }: { state: SimulatorState; 
 
 
               <button disabled={!selection.length} onClick={() => { edit((s) => removeTiles(s, selection)); clearSelection() }}>Delete selected</button>
-              <button disabled={!selection.length} onClick={() => edit((s) => assignType(s, selection, activeType?.id))}>Apply type</button>
+              <button disabled={!tilesToCopy.some((tile) => !tile.isConcrete)} title="Give the selected robots the placement type (walls have no type)" onClick={() => edit((s) => assignType(s, selection, activeType?.id))}>Apply type</button>
               <button disabled={!selection.length && !selectedCells.length} onClick={clearSelection}>Deselect</button></div>
           </>}
           {tool === 'pan' && <p className="control-hint">Drag the board to pan. Zoom in for more room.</p>}
@@ -479,13 +494,13 @@ export default function Simulator({ state, setState }: { state: SimulatorState; 
           <details><summary>Add a type</summary><form className="type-form" onSubmit={(e) => {
             e.preventDefault()
             const label = newLabel.trim()
-            if (!label) return
+            if (!label) { setError('Enter a label for the new type.'); return }
             if (types.some((t) => t.label.toLowerCase() === label.toLowerCase())) { setError('Choose a different type label.'); return }
             const id = crypto.randomUUID()
             edit((s) => setTypes(s, [...types, { id, label, color: newColor }], s.board.stickingRules ?? []))
             setTypeId(id); setNewLabel('')
           }}>
-            <label className="field-label">Label<input aria-label="New type label" required maxLength={60} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} /></label>
+            <label className="field-label">Label<input aria-label="New type label" required maxLength={60} value={newLabel} onChange={(e) => { setNewLabel(e.target.value); setError('') }} /></label>
             <label className="field-label">Color<input aria-label="New type color" type="color" value={newColor} onChange={(e) => setNewColor(e.target.value)} /></label>
             <button type="submit">Add type</button>
           </form></details>
@@ -551,9 +566,9 @@ export default function Simulator({ state, setState }: { state: SimulatorState; 
               setError(error instanceof Error ? error.message : 'Could not resize the board.')
             }
           }}>
-            <input aria-label="Width" type="number" min="1" required value={width} onChange={(e) => setWidth(e.target.value)} />
+            <input aria-label="Width" type="number" min="1" required value={width} onChange={(e) => { setWidth(e.target.value); setError('') }} />
             <span aria-hidden="true">×</span>
-            <input aria-label="Height" type="number" min="1" required value={height} onChange={(e) => setHeight(e.target.value)} />
+            <input aria-label="Height" type="number" min="1" required value={height} onChange={(e) => { setHeight(e.target.value); setError('') }} />
             <button type="submit">Resize</button>
           </form>
         </div>

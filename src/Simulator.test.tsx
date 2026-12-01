@@ -240,3 +240,72 @@ describe('Simulator board sizing', () => {
     }
   })
 })
+
+describe('Simulator messages and guards from the break-it run', () => {
+  const cell = (x: number, y: number, what: string) => screen.getByRole('button', { name: `Column ${x + 1}, row ${y + 1}: ${what}` })
+  const alert = () => screen.queryByRole('alert')?.textContent ?? null
+  function failedPaste() {
+    fireEvent.click(cell(0, 0, 'empty'))
+    fireEvent.click(cell(3, 3, 'empty'))
+    fireEvent.click(screen.getByRole('button', { name: 'select' }))
+    drag([0, 0], [[0, 0]])
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Paste' }))
+    fireEvent.click(cell(3, 3, 'Robot'))
+    expect(alert()).toMatch(/Cannot paste here/)
+  }
+
+  it('clears a "Cannot paste here" message when Escape cancels the paste', () => {
+    render(<Harness />)
+    failedPaste()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(alert()).toBeNull()
+  })
+
+  it('clears an old message on a tool switch or when the board size is edited', () => {
+    render(<Harness />)
+    failedPaste()
+    fireEvent.click(screen.getByRole('button', { name: 'robot' }))
+    expect(alert()).toBeNull()
+    cleanup()
+    render(<Harness />)
+    failedPaste()
+    fireEvent.change(screen.getByLabelText('Width'), { target: { value: '0' } })
+    expect(alert()).toBeNull()
+  })
+
+  it('asks for a label when the new type name is blank', () => {
+    render(<Harness />)
+    const label = screen.getByLabelText('New type label')
+    fireEvent.change(label, { target: { value: '   ' } })
+    fireEvent.submit(label.closest('form')!)
+    expect(alert()).toBe('Enter a label for the new type.')
+    fireEvent.change(label, { target: { value: 'Red' } })
+    expect(alert()).toBeNull()
+  })
+
+  it('disables Apply type when only walls are selected', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByRole('button', { name: 'wall' }))
+    fireEvent.click(cell(0, 0, 'empty'))
+    fireEvent.click(screen.getByRole('button', { name: 'robot' }))
+    fireEvent.click(cell(1, 0, 'empty'))
+    fireEvent.click(screen.getByRole('button', { name: 'select' }))
+    drag([0, 0], [[0, 0]])
+    expect(screen.getByRole('button', { name: 'Apply type' })).toHaveProperty('disabled', true)
+    drag([0, 0], [[1, 0]])
+    expect(screen.getByRole('button', { name: 'Apply type' })).toHaveProperty('disabled', false)
+  })
+
+  it('says how many pieces an import skipped', async () => {
+    render(<Harness />)
+    const tile = (x: number, y: number, concrete: boolean) =>
+      `<Tile><Location x="${x}" y="${y}" /><Color>85AFCD</Color><Concrete>${concrete ? 'True' : 'False'}</Concrete></Tile>`
+    // One tile off the board, and a robot on the same square as a wall.
+    const xml = `<TileConfiguration><BoardSize height="5" width="5" /><TileData>${tile(9, 9, false)}${tile(1, 1, true)}${tile(1, 1, false)}${tile(2, 2, false)}</TileData></TileConfiguration>`
+    fireEvent.change(screen.getByLabelText('Import XML'), { target: { files: [new File([xml], 'board.xml', { type: 'text/xml' })] } })
+    await screen.findByText('Loaded, but 2 pieces were skipped: outside the board or on a square that was already filled.')
+    expect(count('.board-cell.wall')).toBe(1)
+    expect(count('.board-cell.robot')).toBe(1)
+  })
+})

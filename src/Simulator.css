@@ -23,6 +23,8 @@
 .editor-grid .preview-blocked { box-shadow: none; outline: 2px dashed var(--color-text); outline-offset: -2px; background-image: repeating-linear-gradient(45deg, var(--color-selection-fill) 0 3px, transparent 3px 6px); }
 /* Zoomed out, the hatch blurs into the empty squares: walls turn solid and the thin grid lines drop. */
 .editor-grid.compact .board-cell { border: 0; }
+/* With the cell lines gone, the board's right and bottom edges come from this shadow. It takes no space, so the board's size is unchanged. */
+.editor-grid.compact { box-shadow: var(--border-width) var(--border-width) 0 0 var(--color-border); }
 .editor-grid.compact .board-cell.wall { background: var(--color-wall-solid); }
 .selection-region { position: absolute; pointer-events: none; border: 2px dashed var(--color-text); background: var(--color-selection-fill); box-sizing: border-box; }
 .pan-tool .board-cell { cursor: grab; }

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { TOOLS, TOOL_LABELS, TUTORIAL_CELLS, TUTORIAL_SIZE } from './tutorialTools'
 import { bondStyle } from './bondStyle'
 import type { Tool } from './tutorialTools'
@@ -14,6 +15,8 @@ interface TutorialBoardProps {
   onErase: (cell: number) => void
   /** Called when a click could not do anything, with the reason to show. */
   onBlocked?: (reason: string) => void
+  /** Shown to the right of the board, such as the arrow pad. It wraps below on narrow screens. */
+  beside?: ReactNode
 }
 
 /**
@@ -31,6 +34,7 @@ function TutorialBoard({
   onPlaceWall,
   onErase,
   onBlocked,
+  beside,
 }: TutorialBoardProps) {
   const handleCell = (cell: number) => {
     const occupied = robots.includes(cell) || walls.includes(cell)
@@ -75,6 +79,7 @@ function TutorialBoard({
         ))}
       </div>
 
+      <div className="tutorial-play">
       <div className="tutorial-board">
         {Array.from({ length: TUTORIAL_CELLS }).map((_, cell) => (
           <div
@@ -90,6 +95,8 @@ function TutorialBoard({
             onClick={() => handleCell(cell)}
           ></div>
         ))}
+      </div>
+      {beside}
       </div>
     </>
   )

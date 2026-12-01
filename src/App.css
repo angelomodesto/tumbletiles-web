@@ -470,6 +470,22 @@
   flex-wrap: wrap;
 }
 
+/* The board and, on steps that tilt, the arrow pad beside it, which saves the pad's
+   height so Next stays on a 1280 x 800 screen. On a narrow screen the pad wraps below. */
+.tutorial-play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-16);
+  margin: var(--space-16) auto;
+}
+
+.tutorial-play .tutorial-board,
+.tutorial-play .arrow-pad {
+  margin: 0;
+}
+
 .tutorial-board {
   display: grid;
   /* The markup does not set a template here, unlike the simulator board. */
@@ -838,6 +854,14 @@
   color: var(--color-on-primary);
 }
 
+
+/* Short screens, such as a 1280 x 800 projector: smaller practice squares keep the
+   tutorial's Next button on screen without scrolling. */
+@media (max-height: 860px) {
+  :root {
+    --cell-tutorial: 32px;
+  }
+}
 
 /* ---------- Small screens ---------- */
 

@@ -186,6 +186,16 @@ function App() {
     setTutorialHasMoved(true) // Records that the step is done
   }
 
+  /** Movement controls, laid out like arrow keys. Steps 5 and 6 show them beside the board. */
+  const tutorialArrows = (
+    <div className="arrow-pad">
+      <button type="button" onClick={() => applyTutorialMove('N')}>↑</button>
+      <button type="button" onClick={() => applyTutorialMove('W')}>←</button>
+      <button type="button" onClick={() => applyTutorialMove('S')}>↓</button>
+      <button type="button" onClick={() => applyTutorialMove('E')}>→</button>
+    </div>
+  )
+
   /**
    * Handles one arrow key, using whatever is on the board right now. Returns
    * whether the key was used, so the page only stops scrolling when it was.
@@ -274,7 +284,7 @@ if (showTutorial) {
           <TutorialStep
             step={1}
             title="What you will do"
-            instruction="Build a small board, move everything on it with one command, and see touching robots stick together."
+            instruction="Build a small board, move everything on it with one command, and see robots of the same type stick together."
             done
             successText="Ready when you are."
             onBack={leaveTutorial}
@@ -403,14 +413,8 @@ if (showTutorial) {
                 setTutorialWalls(tutorialWalls.filter((c) => c !== cell))
               }}
               onBlocked={setTutorialHint}
+              beside={tutorialArrows}
             />
-
-            <div className="arrow-pad"> {/* Movement controls, laid out like arrow keys */}
-              <button type="button" onClick={() => applyTutorialMove('N')}>↑</button>
-              <button type="button" onClick={() => applyTutorialMove('W')}>←</button>
-              <button type="button" onClick={() => applyTutorialMove('S')}>↓</button>
-              <button type="button" onClick={() => applyTutorialMove('E')}>→</button>
-            </div>
           </TutorialStep>
         )}
 
@@ -419,7 +423,7 @@ if (showTutorial) {
           <TutorialStep
             step={6}
             title="Touching robots stick"
-            instruction="Robots that touch stick together and move as one piece from then on. Tilt until two robots touch, then tilt again."
+            instruction="Every robot here is the same type. Robots of the same type stick when they touch, then move as one piece. Tilt until two robots touch, then tilt again."
             done={tutorialStuckMoved}
             successText="They moved together. Stuck robots are drawn as one solid piece."
             hint={tutorialHint}
@@ -440,14 +444,8 @@ if (showTutorial) {
                 setTutorialWalls(tutorialWalls.filter((c) => c !== cell))
               }}
               onBlocked={setTutorialHint}
+              beside={tutorialArrows}
             />
-
-            <div className="arrow-pad"> {/* Movement controls, laid out like arrow keys */}
-              <button type="button" onClick={() => applyTutorialMove('N')}>↑</button>
-              <button type="button" onClick={() => applyTutorialMove('W')}>←</button>
-              <button type="button" onClick={() => applyTutorialMove('S')}>↓</button>
-              <button type="button" onClick={() => applyTutorialMove('E')}>→</button>
-            </div>
           </TutorialStep>
         )}
 
@@ -456,7 +454,7 @@ if (showTutorial) {
           <TutorialStep
             step={7}
             title="That is the whole model"
-            instruction="One command moves every robot until something stops it, and robots that touch stick together. The simulator works the same way, with robot types, bigger boards and saved configurations."
+            instruction="One command moves every robot until something stops it, and touching robots of the same type stick together. The simulator works the same way, with bigger boards and saved configurations. There you can give robots different types, and only robots of the same type stick."
             done
             successText="Tutorial complete."
             footer={

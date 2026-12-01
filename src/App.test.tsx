@@ -88,6 +88,9 @@ describe('Tutorial', () => {
     fireEvent.click(screen.getByRole('button', { name: '↓' })); next()
 
     expect(screen.getByText('Touching robots stick')).toBeTruthy()
+    expect(screen.getByText(/Every robot here is the same type/)).toBeTruthy()
+    // The arrow pad sits beside the board, in one row, so Next stays on a short screen.
+    expect(container.querySelector('.tutorial-play .arrow-pad')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Next →' })).toHaveProperty('disabled', true)
     fireEvent.click(screen.getByRole('button', { name: '→' }))
     expect(screen.getByRole('button', { name: 'Next →' })).toHaveProperty('disabled', false)

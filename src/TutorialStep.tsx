@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export const TUTORIAL_STEPS = 6
+export const TUTORIAL_STEPS = 7
 
 interface TutorialStepProps {
   step: number
@@ -46,7 +46,7 @@ function TutorialStep({
     <div className={'tutorial-step' + (children === undefined ? '' : ' tutorial-step-board')}>
       <div className="step-meter">
         <span className="step-count">
-          Step {step} of {TUTORIAL_STEPS}
+          Try it: step {step} of {TUTORIAL_STEPS}
         </span>
         <span className="step-progress">
           <span

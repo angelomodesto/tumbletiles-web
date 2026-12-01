@@ -93,12 +93,17 @@ component tests later will mean introducing a `jsdom` environment.
   new bonds after a tumble. Applying a type, deleting or moving tiles rebuilds
   assemblies. Imported configurations are rebuilt using this same-type policy,
   replacing saved cross-type or untyped assemblies. Desktop files have no
-  types, so each color whose robots carry a glue the file lists becomes a type
-  named by its hex code (one color is one glue in every bundled preset); robots
-  with no listed glue, such as Cat's tan "None" robots, stay untyped and loose.
+  types. A color becomes a type only when two of its robots would stick to each
+  other on the desktop (matching north/south or east/west glue that the file
+  lists), as in Cat; the type is named in words ("Blue", "Red"). Colors that only
+  stick to a different color, such as Shuriken's two halves, and robots with no
+  listed glue, such as Cat's tan "None" robots, stay untyped and loose.
   Directional glue labels and
   strengths are retained for export, but do not control this editor's bonds.
-  The standalone legacy engine and tutorial retain their existing behavior.
+  Stuck robots are drawn as one solid piece: the line between them takes their
+  color, and every unbonded side gets a thin gap, so robots that only touch stay
+  visibly apart.
+  The tutorial uses the same rule with one robot type, and has a step on sticking.
   Appearance edits commit on blur or Enter, with one undo entry per field edit.
 - **Selection:** use **Select (V)** and drag a rectangle. Shift adds to the
   selection. **Copy**, **Paste**, and **Move** operate on selected robots/walls;
@@ -108,7 +113,8 @@ component tests later will mean introducing a `jsdom` environment.
   Escape clears selection and cancels Paste or Move. Fill and Use glues controls
   are no longer shown.
 - **Tilt:** the arrow pad in the board's bottom-right corner (or the arrow keys)
-  moves every robot. On narrow screens the pad sits under the board.
+  moves every robot. On narrow screens the pad sits under the board. A tilt that moves
+  nothing is not counted as a command and takes no undo step.
 - **View:** the toolbar above the board zooms with +/− from 50% up to whatever
   gives 30px squares, relative to the fitted cell size. **Pan (H)** or
   middle-button dragging scrolls the enlarged board. **Fit board** resets the
@@ -131,6 +137,8 @@ component tests later will mean introducing a `jsdom` environment.
   once the board has been edited the browser asks before the tab is closed or reloaded.
 
 The landing page, demonstration frames and tutorial keep their existing design.
+The demonstration counts its steps as "Watch: step N of 6" and the tutorial as
+"Try it: step N of 7", so the second part never looks like starting over.
 Robot colors come from imported configurations or user-defined types; interface
 chrome follows the shared visual tokens.
 

@@ -3,7 +3,7 @@ import { DOMParser } from '@xmldom/xmldom'
 import type { XmlParser } from './engine/xml'
 import { parseConfiguration } from './engine/xml'
 import { addConcrete, addTile, activateGlues } from './engine'
-import { allTiles, assignType, exportState, fillCells, initialState, loadState, moveSelectedTiles, moveState, pasteTiles, place, recordHistory, removeTiles, resize, selectCells, selectRegion, setTypes } from './simulatorState'
+import { allTiles, assignType, colorName, exportState, fillCells, initialState, loadState, moveSelectedTiles, moveState, pasteTiles, place, recordHistory, removeTiles, resize, selectCells, selectRegion, setTypes } from './simulatorState'
 import type { SimulatorState } from './simulatorState'
 const parser = new DOMParser() as unknown as XmlParser
 const types = [
@@ -137,7 +137,7 @@ describe('review regressions: retain imported glues', () => {
   })
 })
 
-describe('desktop files: one type per glued colour', () => {
+describe('desktop files: one type per colour that sticks to itself', () => {
   const load = async (name: string) => {
     const { default: xml } = await import(`../public/presets/${name}.xml?raw`)
     return loadState(parseConfiguration(xml, parser))
@@ -150,7 +150,7 @@ describe('desktop files: one type per glued colour', () => {
 
   it('holds the purple bar in Cat together through tilts, as on the desktop', async () => {
     let state = await load('Cat')
-    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Robot', '#85AFCD', '#CA736D', '#B767EC'])
+    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Robot', 'Blue', 'Red', 'Purple'])
     expect(groupSizes(state, '#B767EC')).toEqual([6])
     for (const direction of ['N', 'S', 'E', 'W', 'N'] as const) {
       state = moveState(state, direction)
@@ -166,10 +166,23 @@ describe('desktop files: one type per glued colour', () => {
     expect(groupSizes(state, '#B8B38D').every((n) => n === 1)).toBe(true)
   })
 
-  it('loads each Shuriken colour as one rigid piece', async () => {
-    const state = await load('Shuriken')
-    expect(groupSizes(state, '#B4E4CE')).toEqual([9])
-    expect(groupSizes(state, '#928975')).toEqual([9])
+  it('loads Shuriken as loose robots that tilt, since each colour only sticks to the other', async () => {
+    let state = await load('Shuriken')
+    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Robot'])
+    expect(state.board.polyominoes.map((p) => p.tiles.length).every((n) => n === 1)).toBe(true)
+    const positions = (s: SimulatorState) => s.board.polyominoes.flatMap((p) => p.tiles).map((t) => `${t.x},${t.y}`).sort()
+    const start = positions(state)
+    // Each colour sits in a walled 3 × 3 chamber whose only exit is a shaft at its top-left corner.
+    expect(moveState(state, 'W')).toBe(state)
+    state = moveState(state, 'N')
+    expect(positions(state)).not.toEqual(start)
+    expect(state.commands).toBe(1)
+  })
+
+  it('names colour types in words, not hex codes', async () => {
+    expect(['#85AFCD', '#CA736D', '#B767EC', '#E8AC68', '#CAF68A', '#111318'].map(colorName)).toEqual(['Blue', 'Red', 'Purple', 'Orange', 'Green', 'Black'])
+    const state = await load('Cat2')
+    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Robot', 'Purple', 'Blue', 'Red', 'Green', 'Orange'])
   })
 
   it('keeps the types a simulator export declares, with no colour types added', async () => {
@@ -180,6 +193,18 @@ describe('desktop files: one type per glued colour', () => {
     expect(restored.board.robotTypes!.map((t) => t.id)).toEqual(original.board.robotTypes!.map((t) => t.id))
     expect(allTiles(restored.board).every((t) => t.typeId === undefined)).toBe(true)
     expect(restored.board.polyominoes.every((p) => p.tiles.length === 1)).toBe(true)
+  })
+})
+
+describe('tilts that move nothing', () => {
+  it('return the same state, so they are not counted and take no undo step', () => {
+    const state = place(initialState(), 0, 0, 'robot', 'default')
+    const next = moveState(state, 'W')
+    expect(next).toBe(state)
+    expect(recordHistory([], state, next)).toEqual([])
+    const moved = moveState(state, 'E')
+    expect(moved.commands).toBe(1)
+    expect(moveState(moved, 'E')).toBe(moved)
   })
 })
 

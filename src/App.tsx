@@ -14,7 +14,7 @@ import Simulator from './Simulator'
 import { initialState } from './simulatorState'
 import type { SimulatorState } from './simulatorState'
 import type { Direction } from './engine'
-import { addConcrete, addTile, createBoard, fromIndex, toIndex, tumble } from './engine'
+import { activateGlues, addConcrete, addTile, createBoard, fromIndex, toIndex, tumble } from './engine'
 
 /** Which page the address names: #/tutorial, #/simulator, or the landing page. */
 function pageFromHash(): Page {
@@ -34,6 +34,7 @@ function App() {
   const [tutorialRobots, setTutorialRobots] = useState<number[]>([]) // Stores robots placed on the tutorial board
   const [tutorialWalls, setTutorialWalls] = useState<number[]>([]) // Stores walls placed on the tutorial board
   const [tutorialHasMoved, setTutorialHasMoved] = useState(false)
+  const [tutorialStuckMoved, setTutorialStuckMoved] = useState(false) // A stuck pair has moved as one piece
   const [tutorialHint, setTutorialHint] = useState('') // Explains why a click did nothing // Tracks whether the user has moved the tutorial robot
   const [visited, setVisited] = useState(hasVisited)
   const [simulator, setSimulator] = useState(initialState)
@@ -119,6 +120,7 @@ function App() {
     setTutorialRobots([])
     setTutorialWalls([])
     setTutorialHasMoved(false)
+    setTutorialStuckMoved(false)
     setTutorialWallPlaced(false)
     setTutorialRobotPlaced(false)
     setTutorialHasErased(false)
@@ -150,11 +152,15 @@ function App() {
   }
 
   /**
-   * Moves the tutorial's robots with the same engine the simulator uses, so the
-   * step demonstrates the real rules rather than an approximation.
+   * Moves the tutorial's robots with the same engine and rules the simulator uses: one
+   * robot type, and robots of the same type stick when they touch. So the steps show
+   * the real model rather than an approximation.
    */
   const applyTutorialMove = (direction: Direction) => {
     const board = createBoard(TUTORIAL_SIZE, TUTORIAL_SIZE)
+    board.robotTypes = [{ id: 'default', label: 'Robot', color: '#111318' }]
+    board.stickingRules = [['default', 'default']]
+    board.bondingMode = 'same-type'
 
     tutorialWalls.forEach((cell) => {
       const { x, y } = fromIndex(cell, TUTORIAL_SIZE)
@@ -163,10 +169,16 @@ function App() {
 
     tutorialRobots.forEach((cell) => {
       const { x, y } = fromIndex(cell, TUTORIAL_SIZE)
-      addTile(board, x, y)
+      const tile = addTile(board, x, y)
+      if (tile) tile.typeId = 'default'
     })
 
-    tumble(board, direction)
+    // Every robot is one type and bonds never break, so touching robots are always stuck.
+    activateGlues(board, {})
+    const stuck = board.polyominoes.filter((poly) => poly.tiles.length > 1).flatMap((poly) => poly.tiles)
+    const stuckBefore = stuck.map((tile) => tile.x + ',' + tile.y).join(' ')
+    tumble(board, direction, { glueFunction: {} })
+    if (tutorialStep === 6 && stuck.length && stuck.map((tile) => tile.x + ',' + tile.y).join(' ') !== stuckBefore) setTutorialStuckMoved(true)
 
     setTutorialRobots(
       board.polyominoes.flatMap((poly) => poly.tiles.map((tile) => toIndex(tile, TUTORIAL_SIZE))),
@@ -179,7 +191,7 @@ function App() {
    * whether the key was used, so the page only stops scrolling when it was.
    */
   const handleArrow = (direction: Direction): boolean => {
-    if (showTutorial && tutorialStep === 5) {
+    if (showTutorial && (tutorialStep === 5 || tutorialStep === 6)) {
       applyTutorialMove(direction)
       return true
     }
@@ -262,7 +274,7 @@ if (showTutorial) {
           <TutorialStep
             step={1}
             title="What you will do"
-            instruction="Build a small board, then move everything on it with one command."
+            instruction="Build a small board, move everything on it with one command, and see touching robots stick together."
             done
             successText="Ready when you are."
             onBack={leaveTutorial}
@@ -406,13 +418,50 @@ if (showTutorial) {
         {tutorialStep === 6 && (
           <TutorialStep
             step={6}
+            title="Touching robots stick"
+            instruction="Robots that touch stick together and move as one piece from then on. Tilt until two robots touch, then tilt again."
+            done={tutorialStuckMoved}
+            successText="They moved together. Stuck robots are drawn as one solid piece."
+            hint={tutorialHint}
+            onBack={() => goToTutorialStep(5)}
+            onNext={() => goToTutorialStep(7)}
+            onSkip={skipToSimulator}
+          >
+            <TutorialBoard
+              robots={tutorialRobots}
+              walls={tutorialWalls}
+              tool={tutorialTool}
+              allowed={TOOLS}
+              onSelectTool={setTutorialTool}
+              onPlaceRobot={(cell) => setTutorialRobots([...tutorialRobots, cell])}
+              onPlaceWall={(cell) => setTutorialWalls([...tutorialWalls, cell])}
+              onErase={(cell) => {
+                setTutorialRobots(tutorialRobots.filter((c) => c !== cell))
+                setTutorialWalls(tutorialWalls.filter((c) => c !== cell))
+              }}
+              onBlocked={setTutorialHint}
+            />
+
+            <div className="arrow-pad"> {/* Movement controls, laid out like arrow keys */}
+              <button type="button" onClick={() => applyTutorialMove('N')}>↑</button>
+              <button type="button" onClick={() => applyTutorialMove('W')}>←</button>
+              <button type="button" onClick={() => applyTutorialMove('S')}>↓</button>
+              <button type="button" onClick={() => applyTutorialMove('E')}>→</button>
+            </div>
+          </TutorialStep>
+        )}
+
+
+        {tutorialStep === 7 && (
+          <TutorialStep
+            step={7}
             title="That is the whole model"
-            instruction="One command moves every robot until something stops it. The simulator works the same way, with bigger boards and saved configurations."
+            instruction="One command moves every robot until something stops it, and robots that touch stick together. The simulator works the same way, with robot types, bigger boards and saved configurations."
             done
             successText="Tutorial complete."
             footer={
               <div className="tutorial-nav">
-                <button type="button" onClick={() => goToTutorialStep(5)}>
+                <button type="button" onClick={() => goToTutorialStep(6)}>
                   ← Back
                 </button>
 

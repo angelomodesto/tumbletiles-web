@@ -125,7 +125,7 @@ function Demo({ onDone, onSkip }: DemoProps) {
 
       <div className="step-meter">
         <span className="step-count">
-          Step {currentStep + 1} of {stepCount}
+          Watch: step {currentStep + 1} of {stepCount}
         </span>
         <span className="step-progress">
           <span

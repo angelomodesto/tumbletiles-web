@@ -1,4 +1,5 @@
-import { TOOLS, TOOL_LABELS, TUTORIAL_CELLS } from './tutorialTools'
+import { TOOLS, TOOL_LABELS, TUTORIAL_CELLS, TUTORIAL_SIZE } from './tutorialTools'
+import { bondStyle } from './bondStyle'
 import type { Tool } from './tutorialTools'
 
 interface TutorialBoardProps {
@@ -49,6 +50,13 @@ function TutorialBoard({
     if (tool === 'wall') onPlaceWall(cell)
   }
 
+  // Every tutorial robot is one type, so robots that touch are always stuck together.
+  const robotAt = (cell: number, dx: number, dy: number) => {
+    const x = (cell % TUTORIAL_SIZE) + dx
+    const y = Math.floor(cell / TUTORIAL_SIZE) + dy
+    return x >= 0 && y >= 0 && x < TUTORIAL_SIZE && y < TUTORIAL_SIZE && robots.includes(y * TUTORIAL_SIZE + x)
+  }
+
   return (
     <>
       <div className="tutorial-tools">
@@ -76,6 +84,9 @@ function TutorialBoard({
               (robots.includes(cell) ? ' robot' : '') +
               (walls.includes(cell) ? ' wall' : '')
             }
+            style={robots.includes(cell) ? bondStyle('var(--color-robot)', {
+              n: robotAt(cell, 0, -1), e: robotAt(cell, 1, 0), s: robotAt(cell, 0, 1), w: robotAt(cell, -1, 0),
+            }, 3) : undefined}
             onClick={() => handleCell(cell)}
           ></div>
         ))}

@@ -64,3 +64,37 @@ describe('App navigation', () => {
     expect(leave()).toBe(true)
   })
 })
+
+describe('Tutorial', () => {
+  it('numbers the demo and the practice steps apart, and teaches sticking before the end', () => {
+    const { container } = render(<App />)
+    fireEvent.click(header('Tutorial'))
+    expect(screen.getByText('Watch: step 1 of 6')).toBeTruthy()
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue →' }))
+    expect(screen.getByText('Try it: step 1 of 7')).toBeTruthy()
+
+    const cell = (n: number) => container.querySelectorAll<HTMLElement>('.tutorial-cell')[n]
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    next()
+    fireEvent.click(cell(63)); next() // a wall
+    fireEvent.click(cell(0)); fireEvent.click(cell(1)) // two robots side by side
+    // The pair is stuck, so the line between them takes the robot colour and only the outer sides get a gap.
+    expect(cell(0).style.borderRightColor).not.toBe('')
+    expect(cell(0).style.boxShadow).not.toContain('inset -3px 0')
+    expect(cell(1).style.boxShadow).toContain('inset -3px 0')
+    next()
+    fireEvent.click(cell(63)); next() // erase the wall
+    fireEvent.click(screen.getByRole('button', { name: '↓' })); next()
+
+    expect(screen.getByText('Touching robots stick')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Next →' })).toHaveProperty('disabled', true)
+    fireEvent.click(screen.getByRole('button', { name: '→' }))
+    expect(screen.getByRole('button', { name: 'Next →' })).toHaveProperty('disabled', false)
+    // They slid right together, still side by side.
+    expect(cell(62).classList.contains('robot') && cell(63).classList.contains('robot')).toBe(true)
+    next()
+    expect(screen.getByText('Try it: step 7 of 7')).toBeTruthy()
+  })
+})
+

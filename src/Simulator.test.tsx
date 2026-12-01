@@ -309,3 +309,34 @@ describe('Simulator messages and guards from the break-it run', () => {
     expect(count('.board-cell.robot')).toBe(1)
   })
 })
+
+describe('Bonds on the board', () => {
+  const cell = (x: number, y: number, label: string) => screen.getByRole('button', { name: `Column ${x + 1}, row ${y + 1}: ${label}` })
+
+  it('draws stuck robots as one piece and robots that only touch apart', () => {
+    render(<Harness />)
+    fireEvent.click(cell(0, 0, 'empty')); fireEvent.click(cell(1, 0, 'empty'))
+    fireEvent.change(screen.getByLabelText('Placement type'), { target: { value: '' } })
+    fireEvent.click(cell(0, 2, 'empty')); fireEvent.click(cell(1, 2, 'empty'))
+
+    // Same type: stuck. The shared line takes the robot colour and has no gap.
+    expect(cell(0, 0, 'Robot').style.borderRightColor).not.toBe('')
+    expect(cell(0, 0, 'Robot').style.boxShadow).not.toMatch(/inset -\d+px 0/)
+    expect(cell(1, 0, 'Robot').style.boxShadow).not.toMatch(/inset \d+px 0 0/)
+    // No type: they touch but are not stuck, so each keeps a gap on the shared side.
+    expect(cell(0, 2, 'robot').style.borderRightColor).toBe('')
+    expect(cell(0, 2, 'robot').style.boxShadow).toMatch(/inset -\d+px 0/)
+    expect(cell(1, 2, 'robot').style.boxShadow).toMatch(/inset \d+px 0 0/)
+    expect(screen.getByText('Groups').parentElement!.textContent).toBe('Groups 3')
+  })
+
+  it('does not count a tilt that moves nothing', () => {
+    render(<Harness />)
+    fireEvent.click(cell(0, 0, 'empty'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move all robots left' }))
+    expect(screen.getByText('Commands').parentElement!.textContent).toBe('Commands 0')
+    fireEvent.click(screen.getByRole('button', { name: 'Move all robots right' }))
+    expect(screen.getByText('Commands').parentElement!.textContent).toBe('Commands 1')
+  })
+})
+

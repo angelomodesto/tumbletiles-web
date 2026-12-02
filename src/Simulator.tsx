@@ -15,7 +15,7 @@ import {
 } from './simulatorState'
 
 
-import type { SimulatorState } from './simulatorState'
+import type { MoveMode, SimulatorState } from './simulatorState'
 import PresetGallery from './PresetGallery'
 import TypeAppearanceEditor from './TypeAppearanceEditor'
 import { bondGap, bondStyle } from './bondStyle'
@@ -60,6 +60,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
   const setHistory = setSharedHistory ?? setLocalHistory
   const [error, setError] = useState('')
   const [zoom, setZoom] = useState(1)
+  const [moveMode, setMoveMode] = useState<MoveMode>('tilt') // All the way, or one square per press
   const [panelSize, setPanelSize] = useState({ width: 550, height: 520 })
   const [shortcuts, setShortcuts] = useState(false)
   const [library, setLibrary] = useState(false)
@@ -117,7 +118,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     setError('') // Clears error messages
   }
   function move(direction: Direction) {
-    edit((current) => moveState(current, direction)) // Moves the robots
+    edit((current) => moveState(current, direction, moveMode)) // Moves the robots all the way, or one square
     setSelectedCells([]) // Squares are positions, so they no longer match the robots that moved
   }
 
@@ -559,6 +560,11 @@ export default function Simulator({ state, setState, history: sharedHistory, set
           </div>
           <button onClick={fit}>Fit board</button>
           <button disabled={!history.length} onClick={undo}>Undo</button>
+          {/* On: each arrow moves robots one square, a single step of the tilt model, and robots
+              that touch stick after each one. Off: they slide all the way. */}
+          <button type="button" aria-pressed={moveMode === 'step'} className={moveMode === 'step' ? 'active-tool' : ''}
+            title={moveMode === 'step' ? 'Arrows move robots one square. Click to slide them all the way.' : 'Arrows slide robots all the way. Click to move them one square at a time.'}
+            onClick={() => setMoveMode(moveMode === 'step' ? 'tilt' : 'step')}>One square</button>
           <form className="toolbar-group board-size" aria-label="Board size" onSubmit={(e) => {
             e.preventDefault() // Prevents the page from refreshing
             const newWidth = Number(width) // Gets the requested width
@@ -625,7 +631,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
             : !tiles.length ? 'Empty board. Pick a tool and click a square, or load a configuration.' : ''}</p>
         </div>
           <div className="arrow-pad board-arrows" role="group" aria-label="Tilt">{arrows.map(([direction, glyph, name]) => <button type="button" key={direction}
-            title={`Move all robots ${name} (${glyph})`} aria-label={`Move all robots ${name}`} onClick={() => move(direction)}>{glyph}</button>)}</div>
+            title={`Move all robots ${name}${moveMode === 'step' ? ' one square' : ''} (${glyph})`} aria-label={`Move all robots ${name}`} onClick={() => move(direction)}>{glyph}</button>)}</div>
         </div>
         {error && <p className="board-error" role="alert">{error}</p>}
         <div className="status-bar" aria-live="polite">

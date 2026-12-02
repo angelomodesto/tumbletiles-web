@@ -90,7 +90,7 @@ component tests later will mean introducing a `jsdom` environment.
   type. Different types and untyped robots never bond, even if imported side
   glues match. Walls never bond. There is no partner-rule editor.
 - **Bonds:** movement keeps existing same-type assemblies rigid and activates
-  new bonds after a tumble. Applying a type, deleting or moving tiles rebuilds
+  new bonds after a tumble, or after each square in One square mode. Applying a type, deleting or moving tiles rebuilds
   assemblies. Imported configurations are rebuilt using this same-type policy,
   replacing saved cross-type or untyped assemblies. Desktop files have no
   types. A color becomes a type only when two of its robots would stick to each
@@ -115,6 +115,12 @@ component tests later will mean introducing a `jsdom` environment.
 - **Tilt:** the arrow pad in the board's bottom-right corner (or the arrow keys)
   moves every robot. On narrow screens the pad sits under the board. A tilt that moves
   nothing is not counted as a command and takes no undo step.
+- **One square:** a toolbar button that sets how far each tilt goes. Off (the default),
+  robots slide until nothing can move, then robots that touch stick. On (highlighted),
+  every robot moves one square (one step of the tilt model) and robots that touch
+  stick after that square. Pressing the same arrow until nothing moves can
+  therefore bond robots that a single full tilt slides past. Each square counts as one
+  command and one undo step.
 - **View:** the toolbar above the board zooms with +/− from 50% up to whatever
   gives 30px squares, relative to the fitted cell size. **Pan (H)** or
   middle-button dragging scrolls the enlarged board. **Fit board** resets the

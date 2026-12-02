@@ -1,4 +1,4 @@
-import { activateGlues, addConcrete, addConcretes, addTile, addTiles, createBoard, fromIndex, tumble } from './engine'
+import { activateGlues, addConcrete, addConcretes, addTile, addTiles, createBoard, fromIndex, step, tumble } from './engine'
 import type { Board, Direction, GlueFunction, Tile } from './engine'
 import type { RobotType, StickingRule } from './engine/types'
 import { configurationToBoard, serializeConfiguration } from './engine/xml'
@@ -77,10 +77,22 @@ function uniqueName(name: string, types: Map<string, RobotType>): string {
   while (taken.has(`${name} ${n}`)) n++
   return `${name} ${n}`
 }
-/** A tilt that moves nothing returns the same state, so it is not counted and takes no undo step. */
-export function moveState(state: SimulatorState, direction: Direction): SimulatorState {
+/**
+ * How far one command moves the robots: 'tilt' slides them until nothing can move, then
+ * robots that touch stick. 'step' moves every robot one square, as one step in the paper's
+ * model, then robots that touch stick.
+ */
+export type MoveMode = 'tilt' | 'step'
+
+/** A command that moves nothing returns the same state, so it is not counted and takes no undo step. */
+export function moveState(state: SimulatorState, direction: Direction, mode: MoveMode = 'tilt'): SimulatorState {
   const next = structuredClone(state)
-  tumble(next.board, direction, { glueFunction: next.glueFunction })
+  if (mode === 'step') {
+    step(next.board, direction)
+    activateGlues(next.board, next.glueFunction)
+  } else {
+    tumble(next.board, direction, { glueFunction: next.glueFunction })
+  }
   const before = state.board.polyominoes.flatMap((p) => p.tiles)
   const after = new Map(next.board.polyominoes.flatMap((p) => p.tiles).map((tile) => [tile.id, tile]))
   if (before.every((tile) => after.get(tile.id)?.x === tile.x && after.get(tile.id)?.y === tile.y)) return state

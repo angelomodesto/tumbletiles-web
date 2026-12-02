@@ -208,6 +208,40 @@ describe('tilts that move nothing', () => {
   })
 })
 
+describe('one square at a time', () => {
+  const at = (state: SimulatorState) => state.board.polyominoes.flatMap((p) => p.tiles).map((t) => [t.x, t.y])
+
+  it('moves every robot one square per command, and a full tilt still slides all the way', () => {
+    const state = place(initialState(), 0, 0, 'robot', 'default')
+    const stepped = moveState(state, 'E', 'step')
+    expect(at(stepped)).toEqual([[1, 0]])
+    expect(stepped.commands).toBe(1)
+    expect(stepped.lastCommand).toBe('E')
+    expect(at(moveState(stepped, 'E', 'step'))).toEqual([[2, 0]])
+    expect(at(moveState(state, 'E'))).toEqual([[14, 0]])
+  })
+
+  it('does not count a step that moves nothing', () => {
+    const state = place(initialState(), 0, 0, 'robot', 'default')
+    expect(moveState(state, 'W', 'step')).toBe(state)
+  })
+
+  it('sticks robots that touch after each step, so a robot can catch one it would slide past', () => {
+    let state = place(initialState(), 0, 0, 'robot', 'default')
+    state = place(state, 1, 3, 'robot', 'default')
+    state = place(state, 1, 4, 'wall', '')
+    // A full tilt slides the left robot past the held one, and the two never stick.
+    const tilted = moveState(state, 'S')
+    expect(at(tilted).sort()).toEqual([[0, 14], [1, 3]])
+    expect(tilted.board.polyominoes).toHaveLength(2)
+    // Step by step, the left robot reaches the held one after three squares and sticks to it.
+    for (let i = 0; i < 3; i++) state = moveState(state, 'S', 'step')
+    expect(state.board.polyominoes).toHaveLength(1)
+    expect(at(state).sort()).toEqual([[0, 3], [1, 3]])
+    expect(moveState(state, 'S', 'step')).toBe(state) // the wall now holds both
+  })
+})
+
 describe('review regressions: meaningful undo entries', () => {
   it('returns the same state for occupied cells, empty erases, unchanged sizes and metadata', () => {
     const state = place(initialState(), 1, 1, 'robot', 'default')

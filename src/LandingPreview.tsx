@@ -1,6 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { DemoScript } from './demo/frames'
-import { buildDemoFrames } from './demo/frames'
+// Landing-page animation embedded by App. Uses demo/frames.ts with a separate miniature script and
+// App.css mini-board styles. Its timer and reduced-motion preference select the displayed snapshot.
+
+import { useEffect, useMemo, useState } from 'react' // Use hooks to cache frame data and control playback.
+import type { DemoScript } from './demo/frames' // Use the engine-generated animation frame data.
+import { buildDemoFrames } from './demo/frames' // Use the engine-generated animation frame data.
+
+
+// ============================================================
+// SECTION: LANDING PREVIEW SCRIPT
+// Purpose: Define the initial pieces and two commands this looping example plays.
+// ============================================================
 
 /**
  * A small board for the landing page. Short enough that the whole loop plays
@@ -45,33 +54,48 @@ const RESTART_PAUSE = 1800
  * builder the tutorial animation uses, so this cannot drift from the model.
  */
 function LandingPreview() {
-  const frames = useMemo(() => buildDemoFrames(LANDING_SCRIPT), [])
-  const [index, setIndex] = useState(0)
+
+
+  // ============================================================
+  // SECTION: LANDING PREVIEW PLAYBACK
+  // Purpose: Build frames once per mount and advance by the frame delay. Pause on the final board
+  // before restarting; reduced motion displays the final board.
+  // ============================================================
+
+  const frames = useMemo(() => buildDemoFrames(LANDING_SCRIPT), []) // Precompute the landing animation using its own script.
+  const [index, setIndex] = useState(0) // Track the current frame without rerunning the model.
 
   const reducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 
   // With reduced motion the settled board is shown instead of a loop.
-  const frame = reducedMotion ? frames[frames.length - 1] : frames[index]
+  const frame = reducedMotion ? frames[frames.length - 1] : frames[index] // Show the last settled board when reduced motion is enabled.
 
-  useEffect(() => {
-    if (reducedMotion) return
+  useEffect(() => { // Synchronize render state with the playback timer.
+    if (reducedMotion) return // Skip the animation timer when motion is reduced.
 
-    const last = index >= frames.length - 1
+    const last = index >= frames.length - 1 // Detect when to pause before restarting the loop.
     const timer = setTimeout(
       () => setIndex(last ? 0 : index + 1),
       last ? RESTART_PAUSE : frames[index].hold,
     )
 
-    return () => clearTimeout(timer)
+    return () => clearTimeout(timer) // Clear the pending frame advance when the effect changes.
   }, [index, frames, reducedMotion])
 
-  const cells = LANDING_SCRIPT.cols * LANDING_SCRIPT.rows
-  const robots = new Set(frame.robots)
-  const walls = new Set(frame.walls)
 
-  return (
+  // ============================================================
+  // SECTION: LANDING PREVIEW RENDERING
+  // Purpose: Turn the frame's flat positions into lookup sets and highlight the direction currently
+  // shown.
+  // ============================================================
+
+  const cells = LANDING_SCRIPT.cols * LANDING_SCRIPT.rows // Draw one cell for every column and row combination.
+  const robots = new Set(frame.robots) // Look up whether a flat cell index contains this kind of piece.
+  const walls = new Set(frame.walls) // Look up whether a flat cell index contains this kind of piece.
+
+  return ( // Return the DOM structure this component should render.
     <section className="landing-preview" aria-label="How the model works">
       <div className="landing-preview-stage">
         <div
@@ -111,4 +135,4 @@ function LandingPreview() {
   )
 }
 
-export default LandingPreview
+export default LandingPreview // Expose the component to the screen that renders it.

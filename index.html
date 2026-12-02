@@ -1,13 +1,23 @@
+<!-- Browser document entry. Supplies the HTML page shell and #root mount element. Vite resolves the
+   /src/main.tsx module entry and rewrites asset paths for production. -->
+
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="UTF-8" /> <!-- Decode text as UTF-8. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" /> <!-- Load the tab icon through Vite’s asset path. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Match layout width to the device on mobile. -->
     <title>Tumble Tiles</title>
   </head>
+
+
+  <!-- ============================================================
+     SECTION: APPLICATION INITIALIZATION
+     Purpose: The root is the host of the React app. The module script starts main.tsx.
+     ============================================================ -->
+
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root"></div> <!-- Provide the DOM element where React mounts. -->
+    <script type="module" src="/src/main.tsx"></script> <!-- Load the Vite application entry as a module. -->
   </body>
 </html>

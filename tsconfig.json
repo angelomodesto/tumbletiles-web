@@ -1,7 +1,17 @@
+// TypeScript solution used by the build and typecheck npm scripts.
+// References separate browser and Node configurations for tsc -b.
+
 {
-  "files": [],
-  "references": [
-    { "path": "./tsconfig.app.json" },
-    { "path": "./tsconfig.node.json" }
+  "files": [], // Keep the solution itself free of source files.
+
+
+  // ============================================================
+  // SECTION: TYPESCRIPT PROJECT REFERENCES
+  // Purpose: Build mode checks both referenced projects. This solution file has no source inputs of its own.
+  // ============================================================
+
+  "references": [ // Delegate build-mode checking to the projects below.
+    { "path": "./tsconfig.app.json" }, // Point to one of the two TypeScript project definitions.
+    { "path": "./tsconfig.node.json" } // Point to one of the two TypeScript project definitions.
   ]
 }

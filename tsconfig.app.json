@@ -1,27 +1,49 @@
+// Browser typechecking project referenced by tsconfig.json.
+// Reads src and supplies DOM, Vite and React JSX types while Vite produces the runnable bundle.
+
 {
+
+
+  // ============================================================
+  // SECTION: BROWSER TYPECHECKING
+  // Purpose: Use browser globals, Vite client declarations and native ES modules for application files.
+  // ============================================================
+
   "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
-    "target": "es2023",
-    "lib": ["ES2023", "DOM"],
-    "module": "esnext",
-    "types": ["vite/client"],
-    "allowArbitraryExtensions": true,
-    "skipLibCheck": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo", // Keep incremental build metadata with temporary dependency files.
+    "target": "es2023", // Check syntax against the project’s ES2023 target.
+    "lib": ["ES2023", "DOM"], // Choose the standard API declarations visible to this project.
+    "module": "esnext", // Set the module format and resolution model assumed by TypeScript.
+    "types": ["vite/client"], // Expose only the configured global type packages.
+    "allowArbitraryExtensions": true, // Permit import extensions that the bundler handles, such as CSS.
+    "skipLibCheck": true, // Skip typechecking third-party declaration files.
+
+
+    // ============================================================
+    // SECTION: VITE MODULE RESOLUTION AND JSX
+    // Purpose: Resolve imports as the bundler does, transform JSX with the automatic React runtime, and leave file emission to Vite.
+    // ============================================================
 
     /* Bundler mode */
-    "moduleResolution": "bundler",
-    "allowImportingTsExtensions": true,
-    "verbatimModuleSyntax": true,
-    "moduleDetection": "force",
-    "noEmit": true,
-    "jsx": "react-jsx",
+    "moduleResolution": "bundler", // Resolve imports using bundler lookup rules.
+    "allowImportingTsExtensions": true, // Accept TypeScript file extensions in module imports.
+    "verbatimModuleSyntax": true, // Keep type-only and runtime imports explicit.
+    "moduleDetection": "force", // Treat every included source file as a module.
+    "noEmit": true, // Check types while leaving bundle emission to Vite.
+    "jsx": "react-jsx", // Use React’s automatic JSX transform.
+
+
+    // ============================================================
+    // SECTION: STRICT TYPE AND SYNTAX CHECKS
+    // Purpose: Check strict types, unused declarations and switch fallthrough. Require TypeScript-only syntax that can be erased.
+    // ============================================================
 
     /* Linting */
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "strict": true, // Apply the compiler’s strict type checks.
+    "noUnusedLocals": true, // Flag local declarations that are never read.
+    "noUnusedParameters": true, // Flag unused function parameters.
+    "erasableSyntaxOnly": true, // Require type syntax that can be removed without a runtime transform.
+    "noFallthroughCasesInSwitch": true // Report accidental fallthrough in switch cases.
   },
-  "include": ["src"]
+  "include": ["src"] // Limit this project to its own source entry points.
 }

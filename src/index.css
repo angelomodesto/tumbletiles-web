@@ -1,3 +1,6 @@
+/* Global base stylesheet loaded by main.tsx. Exposes visual tokens consumed by App.css,
+   Simulator.css and inline board styles, and defines shared page and form-control defaults. */
+
 /*
  * Design tokens.
  *
@@ -6,36 +9,43 @@
  * labels. State is shown by fill and pattern rather than colour, which keeps
  * the board readable and does not depend on hue.
  */
+
+
+/* ============================================================
+   SECTION: GLOBAL DESIGN TOKENS
+   Purpose: Define theme, type, spacing and board colors once for the application.
+   ============================================================ */
+
 :root {
   /* --- Colour roles ------------------------------------------------------
    * Monochrome, so error and success are distinguished by a mark rather than
    * a hue. Adding a real red or green would be a change to the palette.
    */
-  --color-bg: #e8eaed;
-  --color-surface: #ffffff;
-  --color-surface-sunken: #d7dade;
-  --color-surface-hover: #f2f3f5;
+  --color-bg: #e8eaed; /* Set the surrounding page color. */
+  --color-surface: #ffffff; /* Fill panels, empty cells, and the thumbnail background. */
+  --color-surface-sunken: #d7dade; /* Shade recessed interface areas. */
+  --color-surface-hover: #f2f3f5; /* Show pointer hover without changing layout. */
 
-  --color-text: #111318;
+  --color-text: #111318; /* Use the primary foreground for text and interface marks. */
   /* Darkened from #6b7280, which failed WCAG AA on three of the four
      backgrounds; at 4.80:1 on the sunken strip this passes on all of them. */
-  --color-text-muted: #565c66;
+  --color-text-muted: #565c66; /* Use a secondary foreground for explanatory copy. */
 
-  --color-border: #111318;
-  --color-border-soft: #c3c7cd;
+  --color-border: #111318; /* Provide the main outline color for panels and controls. */
+  --color-border-soft: #c3c7cd; /* Draw quieter dividers and input outlines. */
 
-  --color-primary: #111318;
-  --color-on-primary: #ffffff;
-  --color-focus: #111318;
+  --color-primary: #111318; /* Fill primary or active controls. */
+  --color-on-primary: #ffffff; /* Keep text readable on active control fills. */
+  --color-focus: #111318; /* Make keyboard focus visible. */
   --color-error: #111318;
   --color-success: #111318;
 
   /* Board pieces */
-  --color-robot: #111318;
-  --color-wall: #9aa0a8;
+  --color-robot: #111318; /* Use this fill when no robot-specific color is available. */
+  --color-wall: #9aa0a8; /* Supply the wall pattern and thumbnail wall color. */
   --color-wall-solid: #6b717a; /* Walls when cells are too small for the hatch: 4.9:1 vs empty, 3.8:1 vs robots */
-  --color-selection-fill: color-mix(in srgb, var(--color-wall) 20%, transparent);
-  --color-dialog-scrim: color-mix(in srgb, var(--color-text) 40%, transparent);
+  --color-selection-fill: color-mix(in srgb, var(--color-wall) 20%, transparent); /* Tint selection regions while leaving the board visible through them. */
+  --color-dialog-scrim: color-mix(in srgb, var(--color-text) 40%, transparent); /* Dim the page behind an open configuration dialog. */
 
   /* --- Spacing, 4px based ------------------------------------------------ */
   --space-4: 4px;
@@ -58,7 +68,7 @@
   --text-display: 44px;
 
   --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; /* Share consistent lettering across controls and headings. */
 
   /* --- Lines and layout -------------------------------------------------- */
   --border-width: 1px;
@@ -69,10 +79,10 @@
   --content-width-wide: 1100px;
 
   /* Board cells */
-  --cell: 30px;
+  --cell: 30px; /* Set the shared base square size; the editor can override it per board. */
   --cell-lg: 40px;
   /* The tutorial's practice board, which shrinks on small screens. */
-  --cell-tutorial: 40px;
+  --cell-tutorial: 40px; /* Set the starting cell size for the practice grid. */
 
   /* --- Motion ------------------------------------------------------------
    * Defined but not yet applied; nothing animates today.
@@ -89,10 +99,16 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+
+/* ============================================================
+   SECTION: GLOBAL PAGE DEFAULTS
+   Purpose: Apply page-wide sizing and typographic defaults before component rules.
+   ============================================================ */
+
 html {
   /* Reserves the scrollbar's space on every page, so content centred in the
      viewport does not shift sideways when one page happens to scroll. */
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable; /* Reserve scrollbar space so centered content stays in place. */
 }
 
 body {
@@ -100,8 +116,8 @@ body {
 }
 
 #root {
-  min-height: 100svh;
-  box-sizing: border-box;
+  min-height: 100svh; /* Reserve a minimum height even when the region is empty. */
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
 }
 
 h1,
@@ -128,6 +144,12 @@ p {
   margin: 0;
 }
 
+
+/* ============================================================
+   SECTION: SHARED BUTTON AND SELECT STYLES
+   Purpose: Apply common borders, spacing, and interactive states across pages.
+   ============================================================ */
+
 /* Every control shares the same square, hairline treatment. */
 button {
   font-family: var(--font-mono);
@@ -137,7 +159,7 @@ button {
   color: var(--color-text);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
-  border-radius: 0;
+  border-radius: 0; /* Keep the interface’s controls square. */
   padding: var(--space-8) var(--space-16);
   cursor: pointer;
 }
@@ -159,6 +181,6 @@ select {
   color: var(--color-text);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border-soft);
-  border-radius: 0;
+  border-radius: 0; /* Keep the interface’s controls square. */
   padding: var(--space-4) var(--space-8);
 }

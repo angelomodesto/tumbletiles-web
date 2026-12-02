@@ -1,8 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { Direction } from './engine'
-import { DEMO_SCRIPT, buildDemoFrames, countSteps } from './demo/frames'
+// Onboarding walkthrough rendered by App. Reads snapshots from demo/frames.ts and presents the
+// active board, direction, captions and navigation with App.css. Continue enters practice; Skip
+// opens the simulator.
+
+import { useEffect, useMemo, useState } from 'react' // Use hooks to cache frame data and control playback.
+import type { Direction } from './engine' // Use the engine’s public model and board operations.
+import { DEMO_SCRIPT, buildDemoFrames, countSteps } from './demo/frames' // Use the engine-generated animation frame data.
 
 /** The arrows, laid out as a cross like the simulator's movement controls. */
+
+
+// ============================================================
+// SECTION: DEMO DIRECTIONS AND NAVIGATION INPUTS
+// Purpose: Match arrow glyphs to engine directions and accept the two exit callbacks from App.
+// ============================================================
+
 const ARROWS: { direction: Direction; glyph: string; label: string }[] = [
   { direction: 'N', glyph: '↑', label: 'up' },
   { direction: 'W', glyph: '←', label: 'left' },
@@ -11,7 +22,7 @@ const ARROWS: { direction: Direction; glyph: string; label: string }[] = [
 ]
 
 interface DemoProps {
-  /** Called when the viewer chooses to continue, or skips. */
+  /** Called when the viewer continues from the final stage into practice. */
   onDone: () => void
   /** Called when the viewer wants to go straight to the simulator. */
   onSkip: () => void
@@ -24,54 +35,69 @@ interface DemoProps {
  * imitation of it.
  */
 function Demo({ onDone, onSkip }: DemoProps) {
-  const frames = useMemo(() => buildDemoFrames(), [])
-  const stepCount = useMemo(() => countSteps(frames), [frames])
+
+
+  // ============================================================
+  // SECTION: DEMO PLAYBACK AND CAPTIONS
+  // Purpose: Memoize the frame sequence. The timer advances inside a step; Back, Next and Replay
+  // select step boundaries. Reduced motion uses the last frame per step.
+  // ============================================================
+
+  const frames = useMemo(() => buildDemoFrames(), []) // Build the engine-generated frames once for this mount.
+  const stepCount = useMemo(() => countSteps(frames), [frames]) // Count numbered walkthrough stages independently of frames.
   // Reserve each step's complete captions at the current viewport width. The
   // tallest group sets the space, including wrapping, before animation starts.
-  const captionGroups = useMemo(() => Array.from({ length: stepCount }, (_, step) =>
+  const captionGroups = useMemo(() => Array.from({ length: stepCount }, (_, step) => // Collect each stage's distinct text for sizing the caption area.
     [...new Set(frames.filter((frame) => frame.step === step).map((frame) => frame.caption))],
   ), [frames, stepCount])
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(0) // Track which animation frame is being played.
 
-  const reducedMotion =
+  const reducedMotion = // Detect the browser's reduced-motion preference.
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 
-  const currentStep = frames[index].step
-  const lastOfStep = frames.findLastIndex((f) => f.step === currentStep)
+  const currentStep = frames[index].step // Read the stage number from the current frame.
+  const lastOfStep = frames.findLastIndex((f) => f.step === currentStep) // Find the stopping frame of this stage.
 
   // With reduced motion the step's finished state is shown straight away rather
   // than animated, so this is derived during render instead of being stepped.
-  const frame = reducedMotion ? frames[lastOfStep] : frames[index]
-  const atStepEnd = reducedMotion || index >= lastOfStep
-  const isFinalStep = currentStep >= stepCount - 1
+  const frame = reducedMotion ? frames[lastOfStep] : frames[index] // Show the stage's settled frame when animation is reduced.
+  const atStepEnd = reducedMotion || index >= lastOfStep // Pause playback at the stage boundary.
+  const isFinalStep = currentStep >= stepCount - 1 // Switch the last stage to Replay and Continue controls.
 
   // Play through the current step, then hold until the viewer advances.
-  useEffect(() => {
-    if (atStepEnd) return
-    const timer = setTimeout(() => setIndex((current) => current + 1), frames[index].hold)
-    return () => clearTimeout(timer)
+  useEffect(() => { // Synchronize render state with the playback timer.
+    if (atStepEnd) return // Leave the settled stage visible until the viewer advances.
+    const timer = setTimeout(() => setIndex((current) => current + 1), frames[index].hold) // Advance one frame after its specified hold time.
+    return () => clearTimeout(timer) // Cancel the previous timer when playback moves or unmounts.
   }, [index, atStepEnd, frames])
 
   /** Jumps to the first frame of a step. */
   const goToStep = (step: number) => {
-    const target = frames.findIndex((f) => f.step === step)
+    const target = frames.findIndex((f) => f.step === step) // Jump to the earliest frame of the requested stage.
     if (target >= 0) setIndex(target)
   }
 
   // Every caption shown so far in this step, in order and without repeats, so
   // a line stays on screen instead of being replaced before it can be read.
-  const shown = frames.slice(0, (reducedMotion ? lastOfStep : index) + 1)
+  const shown = frames.slice(0, (reducedMotion ? lastOfStep : index) + 1) // Limit caption candidates to frames that have played.
   const captions = shown
     .filter((f) => f.step === currentStep)
     .map((f) => f.caption)
     .filter((caption, i, all) => all.indexOf(caption) === i)
 
-  const cells = DEMO_SCRIPT.cols * DEMO_SCRIPT.rows
-  const robots = new Set(frame.robots)
-  const walls = new Set(frame.walls)
 
-  return (
+  // ============================================================
+  // SECTION: DEMO BOARD RENDERING
+  // Purpose: Look up robot and wall indices with sets. The visible captions grow during playback
+  // while invisible groups reserve room for wrapping.
+  // ============================================================
+
+  const cells = DEMO_SCRIPT.cols * DEMO_SCRIPT.rows // Draw one cell for every column and row combination.
+  const robots = new Set(frame.robots) // Look up whether a flat cell index contains this kind of piece.
+  const walls = new Set(frame.walls) // Look up whether a flat cell index contains this kind of piece.
+
+  return ( // Return the DOM structure this component should render.
     <div className="demo-page">
       <h1>How Tumble Tiles works</h1>
       <div className="demo-caption">
@@ -109,8 +135,8 @@ function Demo({ onDone, onSkip }: DemoProps) {
 
         <div className="arrow-pad">
           {ARROWS.map(({ direction, glyph, label }) => {
-            const active = frame.direction === direction
-            return (
+            const active = frame.direction === direction // Highlight only the arrow for the current command.
+            return ( // Return the DOM structure this component should render.
               <span
                 key={direction}
                 className={active ? 'active-tool' : undefined}
@@ -153,7 +179,7 @@ function Demo({ onDone, onSkip }: DemoProps) {
           <button
             type="button"
             className="tutorial-button"
-            onClick={() => goToStep(currentStep + 1)}
+            onClick={/* Dispatch this control through its click handler. */ () => goToStep(currentStep + 1)}
           >
             Next →
           </button>
@@ -168,4 +194,4 @@ function Demo({ onDone, onSkip }: DemoProps) {
   )
 }
 
-export default Demo
+export default Demo // Expose the component to the screen that renders it.

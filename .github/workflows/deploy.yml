@@ -1,19 +1,28 @@
+# GitHub Pages delivery workflow. Builds the Vite site from main or a manual dispatch, uploads dist,
+# and deploys the Pages artifact.
+
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [main] # Deploy pushes from the default branch.
+  workflow_dispatch: # Allow a deployment to be launched manually.
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: write # Permit publishing to GitHub Pages.
+  id-token: write # Let the Pages deployment action authenticate with a short-lived token.
 
 # Let a running deploy finish rather than cancelling it part way.
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: false # Let an active deployment finish.
+
+
+# ============================================================
+# SECTION: BUILD AND DEPLOY TO GITHUB PAGES
+# Purpose: Package dist in the build job and deploy it after build succeeds.
+# ============================================================
 
 jobs:
   build:
@@ -26,16 +35,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npm run build
+      - run: npm ci # Install the versions pinned by the lockfile.
+      - run: npm run build # Create the static Vite site.
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: dist # Upload the production output directory as the Pages artifact.
 
   deploy:
     name: Deploy site
-    needs: build
+    needs: build # Deploy only after the build job completes successfully.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

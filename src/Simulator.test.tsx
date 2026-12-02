@@ -330,6 +330,26 @@ describe('Bonds on the board', () => {
     expect(screen.getByText('Groups').parentElement!.textContent).toBe('Groups 3')
   })
 
+  it('moves one square per press while One square is on', () => {
+    render(<Harness />)
+    const oneSquare = screen.getByRole('button', { name: 'One square' })
+    expect(oneSquare.closest('.view-controls')).not.toBeNull()
+    expect(oneSquare.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(cell(0, 0, 'empty'))
+    fireEvent.click(oneSquare)
+    expect(oneSquare.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Move all robots right' }).title).toBe('Move all robots right one square (→)')
+    fireEvent.click(screen.getByRole('button', { name: 'Move all robots right' }))
+    expect(cell(1, 0, 'Robot')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expect(cell(2, 0, 'Robot')).toBeTruthy()
+    expect(screen.getByText('Commands').parentElement!.textContent).toBe('Commands 2')
+    fireEvent.click(oneSquare)
+    expect(oneSquare.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(screen.getByRole('button', { name: 'Move all robots right' }))
+    expect(cell(14, 0, 'Robot')).toBeTruthy()
+  })
+
   it('does not count a tilt that moves nothing', () => {
     render(<Harness />)
     fireEvent.click(cell(0, 0, 'empty'))

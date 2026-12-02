@@ -1,3 +1,7 @@
+/* Shared UI styling imported by App.tsx. Applies index.css design tokens to the app shell,
+   navigation, landing, simulator, tutorial and demo markup. Simulator.css adds editor-specific
+   overrides. */
+
 /*
  * Screen styles. Class names are Kaleb's; only the presentation changed.
  * Panels are white cards on a grey page, separated by hairlines, with a
@@ -5,52 +9,60 @@
  */
 
 /* Panel label: [ TOOLS ] */
+
+
+/* ============================================================
+   SECTION: LANDING PAGE
+   Purpose: Lay out hero copy and actions next to the preview. The media query stacks the two when
+   width is limited.
+   ============================================================ */
+
 /* ---------- Landing ---------- */
 
 .landing-page {
-  max-width: 1180px;
+  max-width: 1180px; /* Limit how far this region can expand. */
   margin: 0 auto;
   padding: var(--space-48) var(--space-32);
-  box-sizing: border-box;
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
   /* Fills whatever the header leaves, rather than a full viewport height,
      which used to overflow and summon a scrollbar. */
-  flex: 1;
-  display: grid;
+  flex: 1; /* Control how this item grows or shrinks within its row or column. */
+  display: grid; /* Use a grid to align this region’s children. */
   /* Both columns sized to their content and centred as a pair: a flexible
      text column left a wide gap between the copy and the board, because the
      copy is capped well below the track's width. */
-  grid-template-columns: minmax(0, 34rem) max-content;
-  justify-content: center;
-  align-items: center;
-  gap: var(--space-96);
+  grid-template-columns: minmax(0, 34rem) max-content; /* Set the column widths for this grid. */
+  justify-content: center; /* Distribute free space along the layout’s main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  gap: var(--space-96); /* Keep consistent spacing between neighboring items. */
 }
 
 /* Below this the animation sits under the text rather than being squeezed. */
-@media (max-width: 900px) {
+@media (max-width: 900px) { /* Apply these layout overrides only at the stated viewport size. */
   .landing-page {
-    grid-template-columns: minmax(0, 1fr);
-    flex: none;
-    gap: var(--space-48);
+    grid-template-columns: minmax(0, 1fr); /* Set the column widths for this grid. */
+    flex: none; /* Control how this item grows or shrinks within its row or column. */
+    gap: var(--space-48); /* Keep consistent spacing between neighboring items. */
     padding: var(--space-64) var(--space-24);
   }
 }
 
 .landing-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  align-items: flex-start; /* Align children across the layout’s cross axis. */
 }
 
 /* The headline group: the one thing the eye should land on. */
 .landing-intro {
   text-align: left;
-  max-width: 720px;
+  max-width: 720px; /* Limit how far this region can expand. */
 }
 
 .landing-intro h1 {
   font-size: var(--text-display);
   letter-spacing: 3px;
-  line-height: 1.1;
+  line-height: 1.1; /* Set vertical line spacing for readable text. */
 }
 
 /* The value proposition, in full-contrast ink so it reads as part of the
@@ -58,24 +70,24 @@
 .landing-lede {
   margin-top: var(--space-16);
   font-size: var(--text-lg);
-  line-height: 1.45;
-  max-width: 34ch;
+  line-height: 1.45; /* Set vertical line spacing for readable text. */
+  max-width: 34ch; /* Cap line length using an approximate character measure. */
 }
 
 .landing-description {
   margin-top: var(--space-12);
-  max-width: 52ch;
+  max-width: 52ch; /* Cap line length using an approximate character measure. */
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-  line-height: 1.6;
+  line-height: 1.6; /* Set vertical line spacing for readable text. */
 }
 
 /* Close to the headline. The hero is centred in the window, so this no longer
    needs a large margin beneath it to push the page out. */
 .landing-buttons {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-12);
+  display: flex; /* Lay out children along one main axis. */
+  align-items: stretch; /* Align children across the layout’s cross axis. */
+  gap: var(--space-12); /* Keep consistent spacing between neighboring items. */
   margin-top: var(--space-32);
 }
 
@@ -114,6 +126,12 @@
   color: var(--color-text);
 }
 
+
+/* ============================================================
+   SECTION: LANDING PREVIEW
+   Purpose: Style LandingPreview's miniature grid, tiles and matching direction indicator.
+   ============================================================ */
+
 /* ---------- Landing preview ---------- */
 
 /*
@@ -121,28 +139,28 @@
  * with them: no card, a hairline rule above, and muted supporting text.
  */
 .landing-preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
 }
 
 .landing-preview-stage {
-  display: flex;
-  align-items: center;
-  gap: var(--space-48);
-  flex-wrap: wrap;
+  display: flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  gap: var(--space-48); /* Keep consistent spacing between neighboring items. */
+  flex-wrap: wrap; /* Let items wrap when they run out of room. */
 }
 
 /* One fixed line, so nothing here changes while the board is moving. */
 .landing-preview-caption {
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: 1.5; /* Set vertical line spacing for readable text. */
   color: var(--color-text-muted);
-  max-width: 34ch;
+  max-width: 34ch; /* Cap line length using an approximate character measure. */
 }
 
 .mini-board {
-  display: grid;
+  display: grid; /* Use a grid to align this region’s children. */
   border-top: var(--border-width) solid var(--color-border);
   border-left: var(--border-width) solid var(--color-border);
   width: fit-content;
@@ -151,7 +169,7 @@
 .mini-cell {
   width: 32px;
   height: 32px;
-  box-sizing: border-box;
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
   border-right: var(--border-width) solid var(--color-border-soft);
   border-bottom: var(--border-width) solid var(--color-border-soft);
   background: var(--color-surface);
@@ -173,8 +191,8 @@
 
 /* The arrow pad, sized to sit as a sibling of the board rather than a detail. */
 .mini-pad {
-  grid-template-columns: repeat(3, 38px);
-  grid-template-rows: repeat(2, 38px);
+  grid-template-columns: repeat(3, 38px); /* Repeat column tracks to fit the available width. */
+  grid-template-rows: repeat(2, 38px); /* Set the row heights for this grid. */
   margin: 0;
 }
 
@@ -184,41 +202,47 @@
   font-size: var(--text-base);
 }
 
+
+/* ============================================================
+   SECTION: SIMULATOR LAYOUT AND SIDEBAR
+   Purpose: Style the simulator stage and grouped controls. On narrower screens the layout stacks.
+   ============================================================ */
+
 /* ---------- Simulator ---------- */
 
 .simulator-page {
-  max-width: var(--content-width-wide);
+  max-width: var(--content-width-wide); /* Limit how far this region can expand. */
   margin: 0 auto;
   padding: var(--space-24);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-24);
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  gap: var(--space-24); /* Keep consistent spacing between neighboring items. */
 }
 
 .simulator-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-16);
+  display: flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
 }
 
 /* Controls to one side so the board is the largest thing on the page. */
 .simulator-layout {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: var(--space-24);
-  align-items: start;
+  display: grid; /* Use a grid to align this region’s children. */
+  grid-template-columns: 260px minmax(0, 1fr); /* Set the column widths for this grid. */
+  gap: var(--space-24); /* Keep consistent spacing between neighboring items. */
+  align-items: start; /* Align children across the layout’s cross axis. */
 }
 
-@media (max-width: 860px) {
+@media (max-width: 860px) { /* Apply these layout overrides only at the stated viewport size. */
   .simulator-layout {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr); /* Set the column widths for this grid. */
   }
 }
 
 .simulator-controls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  gap: var(--space-12); /* Keep consistent spacing between neighboring items. */
 }
 
 /* One group of related controls, with its own label. */
@@ -226,9 +250,9 @@
   background: var(--color-surface-sunken);
   border: var(--border-width) solid var(--color-border-soft);
   padding: var(--space-12) var(--space-16);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  gap: var(--space-12); /* Keep consistent spacing between neighboring items. */
 }
 
 .control-panel h2 {
@@ -236,10 +260,10 @@
 }
 
 .control-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8);
+  display: flex; /* Lay out children along one main axis. */
+  flex-wrap: wrap; /* Let items wrap when they run out of room. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  gap: var(--space-8); /* Keep consistent spacing between neighboring items. */
 }
 
 .control-row label {
@@ -247,9 +271,9 @@
   font-size: var(--text-xs);
   text-transform: uppercase;
   letter-spacing: 1px;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
+  display: inline-flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  gap: var(--space-8); /* Keep consistent spacing between neighboring items. */
   color: var(--color-text-muted);
 }
 
@@ -265,53 +289,60 @@
 
 /* Kept apart from the control panels: it is an action, not a setting. */
 .control-danger {
-  display: flex;
+  display: flex; /* Lay out children along one main axis. */
   padding-top: var(--space-4);
 }
 
 .simulator-stage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
-  min-width: 0;
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  gap: var(--space-12); /* Keep consistent spacing between neighboring items. */
+  min-width: 0; /* Set the lower limit for horizontal sizing. */
 }
+
+
+/* ============================================================
+   SECTION: BOARD PANEL AND STATUS
+   Purpose: Keep the grid and message in a scrollable panel, then display board statistics and
+   keyboard help.
+   ============================================================ */
 
 /* Space is reserved so loading or emptying the board never shifts the page. */
 .board-panel {
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border-soft);
   padding: var(--space-16);
-  box-sizing: border-box;
-  min-height: 520px;
-  max-height: 72vh;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-16);
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
+  min-height: 520px; /* Reserve a minimum height even when the region is empty. */
+  max-height: 72vh; /* Limit the height so content fits its container or viewport. */
+  overflow: auto; /* Show scrollbars only when content exceeds the available space. */
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  justify-content: center; /* Distribute free space along the layout’s main axis. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
 }
 
 .board-message {
   font-size: var(--text-sm);
   color: var(--color-text-muted);
   text-align: center;
-  max-width: 40ch;
+  max-width: 40ch; /* Cap line length using an approximate character measure. */
 }
 
 .board-message-empty {
   margin-top: var(--space-8);
   /* Holds two lines even when there is nothing to say: the message wraps at
      this measure, and a one-line reservation left a 2px wobble. */
-  min-height: 44px;
+  min-height: 44px; /* Reserve a minimum height even when the region is empty. */
 }
 
 /* What the board is right now, always present. */
 .status-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-16);
+  display: flex; /* Lay out children along one main axis. */
+  flex-wrap: wrap; /* Let items wrap when they run out of room. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
   background: var(--color-surface-sunken);
   border: var(--border-width) solid var(--color-border-soft);
   padding: var(--space-8) var(--space-16);
@@ -333,9 +364,9 @@
 }
 
 .shortcuts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-8) var(--space-16);
+  display: grid; /* Use a grid to align this region’s children. */
+  grid-template-columns: max-content 1fr; /* Set the column widths for this grid. */
+  gap: var(--space-8) var(--space-16); /* Keep consistent spacing between neighboring items. */
   margin: 0;
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border-soft);
@@ -354,7 +385,7 @@
 }
 
 .shortcuts-toggle {
-  align-self: flex-start;
+  align-self: flex-start; /* Override the shared alignment for this item. */
   border-color: var(--color-border-soft);
   color: var(--color-text-muted);
 }
@@ -369,8 +400,15 @@
   color: var(--color-on-primary);
 }
 
+
+/* ============================================================
+   SECTION: BOARD GRID AND PIECES
+   Purpose: Use grid lines, solid robot fills and hatched walls. React supplies grid dimensions and
+   per-robot styling.
+   ============================================================ */
+
 .board-grid {
-  display: grid;
+  display: grid; /* Use a grid to align this region’s children. */
   width: fit-content;
   margin: 0 auto;
   border-top: var(--border-width) solid var(--color-border);
@@ -380,7 +418,7 @@
 .board-cell {
   width: var(--cell);
   height: var(--cell);
-  box-sizing: border-box;
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
   border-right: var(--border-width) solid var(--color-border-soft);
   border-bottom: var(--border-width) solid var(--color-border-soft);
   background: var(--color-surface);
@@ -405,12 +443,19 @@
   );
 }
 
+
+/* ============================================================
+   SECTION: TUTORIAL SYSTEM
+   Purpose: Style the practice card, tool strip and tutorial board. Keep navigation and feedback
+   under the practice area.
+   ============================================================ */
+
 /* ---------- Tutorial ---------- */
 
 .tutorial-page {
   width: 100%;
-  box-sizing: border-box;
-  max-width: var(--content-width);
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
+  max-width: var(--content-width); /* Limit how far this region can expand. */
   margin: 0 auto;
   padding: var(--space-32) var(--space-24);
 }
@@ -419,10 +464,10 @@
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border-soft);
   padding: var(--space-24);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-  align-items: flex-start;
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
+  align-items: flex-start; /* Align children across the layout’s cross axis. */
 }
 
 /*
@@ -431,21 +476,21 @@
  * below their buttons.
  */
 .tutorial-step-board {
-  min-height: 560px;
+  min-height: 560px; /* Reserve a minimum height even when the region is empty. */
 }
 
 .tutorial-content > div {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-  align-items: flex-start;
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
+  align-items: flex-start; /* Align children across the layout’s cross axis. */
   width: 100%;
 }
 
 /* Back and Next sit together under the board, at the foot of the card. */
 .tutorial-nav {
-  display: flex;
-  gap: var(--space-12);
+  display: flex; /* Lay out children along one main axis. */
+  gap: var(--space-12); /* Keep consistent spacing between neighboring items. */
   margin-top: auto;
   padding-top: var(--space-12);
 }
@@ -457,27 +502,27 @@
 }
 
 .tutorial-content button {
-  align-self: flex-start;
+  align-self: flex-start; /* Override the shared alignment for this item. */
 }
 
 /* Toolbar shown during tutorial steps */
 .tutorial-tools {
-  display: flex;
-  align-items: center;
+  display: flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
   gap: var(--space-12); /* Adds space between [ TOOLS ] and the buttons */
   /* Wrapping keeps the row from setting a 305px minimum width, which was
      forcing the whole tutorial page wider than a 360px screen. */
-  flex-wrap: wrap;
+  flex-wrap: wrap; /* Let items wrap when they run out of room. */
 }
 
 /* The board and, on steps that tilt, the arrow pad beside it, which saves the pad's
    height so Next stays on a 1280 x 800 screen. On a narrow screen the pad wraps below. */
 .tutorial-play {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: center;
-  gap: var(--space-16);
+  display: flex; /* Lay out children along one main axis. */
+  flex-wrap: wrap; /* Let items wrap when they run out of room. */
+  align-items: flex-end; /* Align children across the layout’s cross axis. */
+  justify-content: center; /* Distribute free space along the layout’s main axis. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
   margin: var(--space-16) auto;
 }
 
@@ -487,10 +532,10 @@
 }
 
 .tutorial-board {
-  display: grid;
+  display: grid; /* Use a grid to align this region’s children. */
   /* The markup does not set a template here, unlike the simulator board. */
-  grid-template-columns: repeat(8, var(--cell-tutorial));
-  grid-template-rows: repeat(8, var(--cell-tutorial));
+  grid-template-columns: repeat(8, var(--cell-tutorial)); /* Repeat column tracks to fit the available width. */
+  grid-template-rows: repeat(8, var(--cell-tutorial)); /* Set the row heights for this grid. */
   width: fit-content;
   margin: var(--space-16) auto;
   border-top: var(--border-width) solid var(--color-border);
@@ -500,7 +545,7 @@
 .tutorial-cell {
   width: var(--cell-tutorial);
   height: var(--cell-tutorial);
-  box-sizing: border-box;
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
   border-right: var(--border-width) solid var(--color-border-soft);
   border-bottom: var(--border-width) solid var(--color-border-soft);
   background: var(--color-surface);
@@ -525,6 +570,12 @@
   );
 }
 
+
+/* ============================================================
+   SECTION: CONFIGURATION IMPORT AND EXPORT BUTTONS
+   Purpose: Match the file-label control and Export button with shared control styling.
+   ============================================================ */
+
 .import-button {
   display: inline-flex;           /* Aligns the text */
   align-items: center;            /* Centers text vertically */
@@ -546,53 +597,61 @@
   background-color: var(--color-primary);
   color: var(--color-on-primary);
 }
+
+
+/* ============================================================
+   SECTION: DEMO ANIMATION
+   Purpose: Style Demo's stage, controls and reserved caption space. Caption layers share a grid area
+   so the tallest one sets the height.
+   ============================================================ */
+
 /* ---------- Demo animation ---------- */
 
 .demo-page {
   width: 100%;
-  box-sizing: border-box;
-  max-width: var(--content-width);
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
+  max-width: var(--content-width); /* Limit how far this region can expand. */
   margin: 0 auto;
   padding: var(--space-32) var(--space-24);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-  align-items: flex-start;
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
+  align-items: flex-start; /* Align children across the layout’s cross axis. */
 }
 
 .demo-caption {
-  display: grid;
+  display: grid; /* Use a grid to align this region’s children. */
   width: 100%;
   font-size: var(--text-lg);
-  line-height: 1.5;
+  line-height: 1.5; /* Set vertical line spacing for readable text. */
   color: var(--color-text);
-  max-width: 620px;
+  max-width: 620px; /* Limit how far this region can expand. */
   /* Overlapping caption groups reserve the tallest step at this screen width. */
-  min-height: 104px;
+  min-height: 104px; /* Reserve a minimum height even when the region is empty. */
   margin-bottom: var(--space-12);
 }
 
-.demo-caption > div { grid-area: 1 / 1; }
-.demo-caption-reserve { visibility: hidden; pointer-events: none; }
+.demo-caption > div { grid-area: 1 / 1; } /* Stack measured and visible captions in the same grid region. */
+.demo-caption-reserve { visibility: hidden; pointer-events: none; } /* Reserve caption space without exposing future steps. */
 
 .demo-stage {
   width: 100%;
-  box-sizing: border-box;
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border-soft);
   padding: var(--space-24);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-32);
-  flex-wrap: wrap;
+  display: flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  justify-content: center; /* Distribute free space along the layout’s main axis. */
+  gap: var(--space-32); /* Keep consistent spacing between neighboring items. */
+  flex-wrap: wrap; /* Let items wrap when they run out of room. */
 }
 
 .demo-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-  flex-wrap: wrap;
+  display: flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  gap: var(--space-12); /* Keep consistent spacing between neighboring items. */
+  flex-wrap: wrap; /* Let items wrap when they run out of room. */
 }
 
 .demo-controls button {
@@ -619,7 +678,7 @@
 }
 
 .demo-progress-bar {
-  display: block;
+  display: block; /* Set the layout behavior of this element. */
   height: 100%;
   background: var(--color-text);
 }
@@ -627,7 +686,7 @@
 /* Shown when a file or preset cannot be loaded. */
 .board-error {
   width: 100%;
-  box-sizing: border-box;
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   border-left-width: var(--border-width-marker);
@@ -646,7 +705,11 @@
 }
 
 
-
+/* ============================================================
+   SECTION: SIMULATOR MOVEMENT CONTROLS
+   Purpose: Share the directional cross among editor, tutorial and animations, with an active
+   indicator for played commands.
+   ============================================================ */
 
 /* ---------- Arrow pad ---------- */
 
@@ -656,12 +719,12 @@
  * same control in all three places.
  */
 .arrow-pad {
-  display: grid;
+  display: grid; /* Use a grid to align this region’s children. */
   width: max-content;
   justify-self: start;
-  grid-template-columns: repeat(3, 44px);
-  grid-template-rows: repeat(2, 44px);
-  gap: var(--space-4);
+  grid-template-columns: repeat(3, 44px); /* Repeat column tracks to fit the available width. */
+  grid-template-rows: repeat(2, 44px); /* Set the row heights for this grid. */
+  gap: var(--space-4); /* Keep consistent spacing between neighboring items. */
   margin: var(--space-12) 0;
 }
 
@@ -670,12 +733,12 @@
      filling their grid row, leaving short, wide buttons. */
   width: 44px;
   height: 44px;
-  align-self: stretch;
+  align-self: stretch; /* Override the shared alignment for this item. */
   justify-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
+  display: flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  justify-content: center; /* Distribute free space along the layout’s main axis. */
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
   font-family: var(--font-mono);
   font-size: var(--text-lg);
   padding: 0;
@@ -712,14 +775,20 @@
 }
 
 
+/* ============================================================
+   SECTION: DEMO AND TUTORIAL PROGRESS
+   Purpose: Style the shared progress track; each React component supplies its current fill
+   percentage.
+   ============================================================ */
+
 /* ---------- Step meter ---------- */
 
 /* Progress for one step of onboarding, shared by the tutorial and the demo. */
 .step-meter {
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
+  display: flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  gap: var(--space-12); /* Keep consistent spacing between neighboring items. */
 }
 
 .step-count {
@@ -732,23 +801,29 @@
 }
 
 .step-progress {
-  flex: 1;
+  flex: 1; /* Control how this item grows or shrinks within its row or column. */
   height: 3px;
   background: var(--color-surface-sunken);
 }
 
 .step-progress-bar {
-  display: block;
+  display: block; /* Set the layout behavior of this element. */
   height: 100%;
   background: var(--color-primary);
 }
+
+
+/* ============================================================
+   SECTION: TUTORIAL FEEDBACK AND NAVIGATION
+   Purpose: Reserve a feedback line and style the success, Back, Next and Skip affordances.
+   ============================================================ */
 
 /* ---------- Tutorial step frame ---------- */
 
 .tutorial-instruction {
   font-size: var(--text-base);
-  line-height: 1.5;
-  max-width: 56ch;
+  line-height: 1.5; /* Set vertical line spacing for readable text. */
+  max-width: 56ch; /* Cap line length using an approximate character measure. */
 }
 
 /*
@@ -756,11 +831,11 @@
  * appearing never moves the board beneath it.
  */
 .tutorial-feedback {
-  min-height: 40px;
+  min-height: 40px; /* Reserve a minimum height even when the region is empty. */
   font-size: var(--text-sm);
-  line-height: 1.4;
+  line-height: 1.4; /* Set vertical line spacing for readable text. */
   color: var(--color-text-muted);
-  max-width: 56ch;
+  max-width: 56ch; /* Cap line length using an approximate character measure. */
 }
 
 .tutorial-success {
@@ -786,6 +861,12 @@
   cursor: not-allowed;
 }
 
+
+/* ============================================================
+   SECTION: APPLICATION SHELL
+   Purpose: Keep the site header aligned as App changes the contents of its main region.
+   ============================================================ */
+
 /* ---------- App shell ---------- */
 
 /*
@@ -795,39 +876,45 @@
  * scrollbar, moving it sideways.
  */
 .app-shell {
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+  min-height: 100svh; /* Reserve a minimum height even when the region is empty. */
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
 }
 
 .app-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  flex: 1; /* Control how this item grows or shrinks within its row or column. */
+  display: flex; /* Lay out children along one main axis. */
+  flex-direction: column; /* Stack children vertically. */
+  min-height: 0; /* Reserve a minimum height even when the region is empty. */
 }
+
+
+/* ============================================================
+   SECTION: SITE NAVIGATION
+   Purpose: Style SiteHeader's wordmark and buttons, including the current route via aria-current.
+   ============================================================ */
 
 /* ---------- Site header ---------- */
 
 /* The band spans the window; its contents line up with the page below. */
 .site-header {
   width: 100%;
-  box-sizing: border-box;
+  box-sizing: border-box; /* Include padding and borders in the declared dimensions. */
   border-bottom: var(--border-width) solid var(--color-border-soft);
-  display: flex;
-  justify-content: center;
+  display: flex; /* Lay out children along one main axis. */
+  justify-content: center; /* Distribute free space along the layout’s main axis. */
   padding: 0 var(--space-24);
   background: var(--color-bg);
 }
 
 .site-header-inner {
   width: 100%;
-  max-width: var(--content-width-wide);
+  max-width: var(--content-width-wide); /* Limit how far this region can expand. */
   height: 68px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-16);
+  display: flex; /* Lay out children along one main axis. */
+  align-items: center; /* Align children across the layout’s cross axis. */
+  justify-content: space-between; /* Distribute free space along the layout’s main axis. */
+  gap: var(--space-16); /* Keep consistent spacing between neighboring items. */
 }
 
 .site-wordmark {
@@ -844,8 +931,8 @@
 }
 
 .site-nav {
-  display: flex;
-  gap: var(--space-8);
+  display: flex; /* Lay out children along one main axis. */
+  gap: var(--space-8); /* Keep consistent spacing between neighboring items. */
 }
 
 /* The current page is marked by the same inversion used for a selected tool. */
@@ -857,11 +944,17 @@
 
 /* Short screens, such as a 1280 x 800 projector: smaller practice squares keep the
    tutorial's Next button on screen without scrolling. */
-@media (max-height: 860px) {
+@media (max-height: 860px) { /* Apply these layout overrides only at the stated viewport size. */
   :root {
-    --cell-tutorial: 32px;
+    --cell-tutorial: 32px; /* Set the starting cell size for the practice grid. */
   }
 }
+
+
+/* ============================================================
+   SECTION: RESPONSIVE LAYOUT
+   Purpose: Adjust spacing and stack controls or practice content for narrow viewports.
+   ============================================================ */
 
 /* ---------- Small screens ---------- */
 
@@ -871,11 +964,11 @@
  * at 12px: they are interface chrome, and at 16px uppercase they would
  * dominate the screen.
  */
-@media (max-width: 600px) {
+@media (max-width: 600px) { /* Apply these layout overrides only at the stated viewport size. */
   :root {
     /* 8 x 32 plus the card's padding fits a 360px screen, which 40px did not:
        the tutorial was the one page that scrolled sideways. */
-    --cell-tutorial: 32px;
+    --cell-tutorial: 32px; /* Set the starting cell size for the practice grid. */
   }
 
   .site-header {
@@ -888,7 +981,7 @@
 
   .landing-page {
     padding: var(--space-32) var(--space-16);
-    gap: var(--space-32);
+    gap: var(--space-32); /* Keep consistent spacing between neighboring items. */
   }
 
   .landing-intro h1 {
@@ -898,8 +991,8 @@
 
   /* Stacked and full width, so either action is an easy target. */
   .landing-buttons {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: column; /* Stack children vertically. */
+    align-items: stretch; /* Align children across the layout’s cross axis. */
     width: 100%;
     margin-top: var(--space-24);
   }
@@ -927,8 +1020,8 @@
 
   .tutorial-nav,
   .demo-controls {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: column; /* Stack children vertically. */
+    align-items: stretch; /* Align children across the layout’s cross axis. */
   }
 
   .tutorial-nav button,
@@ -942,11 +1035,11 @@
   }
 
   .status-bar {
-    gap: var(--space-8) var(--space-12);
+    gap: var(--space-8) var(--space-12); /* Keep consistent spacing between neighboring items. */
   }
 
   .board-panel {
-    min-height: 320px;
+    min-height: 320px; /* Reserve a minimum height even when the region is empty. */
     padding: var(--space-8);
   }
 }
@@ -958,6 +1051,6 @@
   border-left-width: var(--border-width-marker);
   padding: var(--space-12) var(--space-16);
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: 1.5; /* Set vertical line spacing for readable text. */
   color: var(--color-text);
 }

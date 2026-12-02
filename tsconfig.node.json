@@ -1,23 +1,45 @@
+// Node typechecking project referenced by tsconfig.json.
+// Checks vite.config.ts with Node types and Node-aware module resolution.
+
 {
+
+
+  // ============================================================
+  // SECTION: NODE CONFIG TYPECHECKING
+  // Purpose: Check the Vite and Vitest configuration against ES2023 and Node declarations.
+  // ============================================================
+
   "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
-    "target": "es2023",
-    "lib": ["ES2023"],
-    "types": ["node"],
-    "skipLibCheck": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo", // Keep incremental build metadata with temporary dependency files.
+    "target": "es2023", // Check syntax against the project’s ES2023 target.
+    "lib": ["ES2023"], // Choose the standard API declarations visible to this project.
+    "types": ["node"], // Expose only the configured global type packages.
+    "skipLibCheck": true, // Skip typechecking third-party declaration files.
+
+
+    // ============================================================
+    // SECTION: NODE MODULE RESOLUTION
+    // Purpose: Use NodeNext rules for the Vite config and perform typechecking without emitting JavaScript.
+    // ============================================================
 
     /* Bundler mode */
-    "module": "nodenext",
-    "allowImportingTsExtensions": true,
-    "verbatimModuleSyntax": true,
-    "moduleDetection": "force",
-    "noEmit": true,
+    "module": "nodenext", // Set the module format and resolution model assumed by TypeScript.
+    "allowImportingTsExtensions": true, // Accept TypeScript file extensions in module imports.
+    "verbatimModuleSyntax": true, // Keep type-only and runtime imports explicit.
+    "moduleDetection": "force", // Treat every included source file as a module.
+    "noEmit": true, // Check types while leaving bundle emission to Vite.
+
+
+    // ============================================================
+    // SECTION: TYPE AND SYNTAX CHECKS
+    // Purpose: Flag unused declarations and switch fallthrough, and require erasable TypeScript syntax.
+    // ============================================================
 
     /* Linting */
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noUnusedLocals": true, // Flag local declarations that are never read.
+    "noUnusedParameters": true, // Flag unused function parameters.
+    "erasableSyntaxOnly": true, // Require type syntax that can be removed without a runtime transform.
+    "noFallthroughCasesInSwitch": true // Report accidental fallthrough in switch cases.
   },
-  "include": ["vite.config.ts"]
+  "include": ["vite.config.ts"] // Limit this project to its own source entry points.
 }

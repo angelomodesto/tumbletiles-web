@@ -1,16 +1,25 @@
+# GitHub Actions verification for main and pull requests. Uses the repo Node version and package
+# scripts to check typed code, lint, Vitest, Python and the production build.
+
 name: CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [main] # Verify changes pushed to the default branch.
+  pull_request: # Check a proposed change before merge.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: true # Discard older CI runs when a new one supersedes them.
 
 permissions:
-  contents: read
+  contents: read # Allow repository checkout with read-only access.
+
+
+# ============================================================
+# SECTION: CI VERIFICATION
+# Purpose: Install the locked dependencies, then run the checks in one Ubuntu job.
+# ============================================================
 
 jobs:
   check:
@@ -21,11 +30,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run test:python
-      - run: npm run build
+          node-version-file: .nvmrc # Use the project’s pinned Node version.
+          cache: npm # Reuse downloaded packages across CI runs.
+      - run: npm ci # Install the exact dependency graph in the lockfile.
+      - run: npm run typecheck # Check both TypeScript projects without emitting application code.
+      - run: npm run lint # Check configured lint rules.
+      - run: npm test # Run the Node and jsdom Vitest projects.
+      - run: npm run test:python # Check engine trajectories and exports against the independent test suite.
+      - run: npm run build # Compile and bundle the production app.

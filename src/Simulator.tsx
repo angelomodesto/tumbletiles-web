@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties, Dispatch, PointerEvent, SetStateAction } from 'react'
-import type { Direction } from './engine'
-import type { RobotType } from './engine/types'
-import { parseConfiguration } from './engine/xml'
-import type { Configuration } from './engine/xml'
-import { MAX_CELL, cellSizeFor } from './boardLayout'
+// Editor React layer. App supplies SimulatorState and optionally undo history. This component
+// converts user input into simulatorState.ts transitions, then renders the board, tools and status
+// using Simulator.css and shared App.css rules.
+
+import { useEffect, useRef, useState } from 'react' // Use hooks to store UI state and synchronize browser effects.
+import type { CSSProperties, Dispatch, PointerEvent, SetStateAction } from 'react' // Type-check values passed to React’s inline style prop.
+import type { Direction } from './engine' // Use the engine’s public model and board operations.
+import type { RobotType } from './engine/types' // Share engine tile and type contracts with the editor.
+import { parseConfiguration } from './engine/xml' // Use the shared XML format and conversion helpers.
+import type { Configuration } from './engine/xml' // Use the shared XML format and conversion helpers.
+import { MAX_CELL, cellSizeFor } from './boardLayout' // Use the viewport-to-cell sizing helper.
 
 
 
@@ -12,19 +16,26 @@ import {
   allTiles, assignType, exportState, initialState, loadState,
   moveSelectedTiles, moveState, place, pasteTiles, recordHistory, removeTiles, resize, selectCells,
   selectRegion, setTypes
-} from './simulatorState'
+} from './simulatorState' // Expose the simulator state transitions to callers.
 
 
-import type { MoveMode, SimulatorState } from './simulatorState'
-import PresetGallery from './PresetGallery'
-import TypeAppearanceEditor from './TypeAppearanceEditor'
-import { bondGap, bondStyle } from './bondStyle'
-import './Simulator.css'
+import type { MoveMode, SimulatorState } from './simulatorState' // Use the state transitions that wrap the mutable engine.
+import PresetGallery from './PresetGallery' // Show bundled boards in the editor library.
+import TypeAppearanceEditor from './TypeAppearanceEditor' // Use the draft fields for robot type appearance.
+import { bondGap, bondStyle } from './bondStyle' // Use the shared styling for bonded and separate robots.
+import './Simulator.css' // Apply the editor-specific layout and overlays.
+
+
+// ============================================================
+// SECTION: TOOLBAR CONTROLS AND BOARD GUARDS
+// Purpose: Map editor tools and movement keys. The board-area thresholds control the performance
+// message and the large-board confirmation.
+// ============================================================
 
 type Tool = 'robot' | 'wall' | 'erase' | 'select' | 'pan'
-const arrows: [Direction, string, string][] = [['N', '↑', 'up'], ['W', '←', 'left'], ['S', '↓', 'down'], ['E', '→', 'right']]
-const keys: Record<string, Direction> = { ArrowUp: 'N', ArrowLeft: 'W', ArrowDown: 'S', ArrowRight: 'E' }
-const toolKeys: Record<string, Tool> = { r: 'robot', w: 'wall', e: 'erase', v: 'select', h: 'pan' }
+const arrows: [Direction, string, string][] = [['N', '↑', 'up'], ['W', '←', 'left'], ['S', '↓', 'down'], ['E', '→', 'right']] // Pair compass directions with button glyphs and accessible wording.
+const keys: Record<string, Direction> = { ArrowUp: 'N', ArrowLeft: 'W', ArrowDown: 'S', ArrowRight: 'E' } // Translate browser arrow keys to engine directions.
+const toolKeys: Record<string, Tool> = { r: 'robot', w: 'wall', e: 'erase', v: 'select', h: 'pan' } // Map letter keys to the same tools shown in the toolbar.
 const MIN_ZOOM = 0.5
 /** Below this many pixels per cell the wall hatch blurs, so walls turn solid and grid lines drop. */
 const COMPACT_CELL = 12
@@ -34,20 +45,32 @@ const LARGE_BOARD_CELLS = 40_000
 const CONFIRM_BOARD_CELLS = 1_000_000
 
 /** There is no size cap; only a board big enough to freeze the tab asks for confirmation first. */
+// Compare cols times rows to the confirmation threshold. Return whether the current action can
+// proceed.
 function confirmLargeBoard(cols: number, rows: number): boolean {
-  if (cols * rows <= CONFIRM_BOARD_CELLS) return true
+  if (cols * rows <= CONFIRM_BOARD_CELLS) return true // Confirm only for requests above the board-area threshold.
   return window.confirm(`A ${cols} × ${rows} board has ${(cols * rows).toLocaleString()} squares and may make this tab unresponsive. Continue?`)
 }
+
+
+// ============================================================
+// SECTION: SIMULATOR STATE AND INPUTS
+// Purpose: Receive the current snapshot and setters. Keep tool, zoom, selection, clipboard, pointer
+// preview, forms and dialog state local to the editor.
+// ============================================================
+
 export default function Simulator({ state, setState, history: sharedHistory, setHistory: setSharedHistory }: {
-  state: SimulatorState
-  setState: Dispatch<SetStateAction<SimulatorState>>
+  state: SimulatorState // Snapshot supplied by App or by a component test harness.
+  setState: Dispatch<SetStateAction<SimulatorState>> // Publish committed simulator snapshots to the owner.
   /** Undo history held by the parent, so it survives leaving the page. Optional: kept locally otherwise. */
   history?: SimulatorState[]
-  setHistory?: Dispatch<SetStateAction<SimulatorState[]>>
+  setHistory?: Dispatch<SetStateAction<SimulatorState[]>> // Share the undo setter when the parent supplies one.
 }) {
-  const [tool, setTool] = useState<Tool>('robot')
-  const [typeId, setTypeId] = useState(state.board.robotTypes?.[0]?.id ?? 'default')
-  const [selection, setSelection] = useState<number[]>([])
+  const [tool, setTool] = useState<Tool>('robot') // Start the editor in robot placement mode.
+  const [typeId, setTypeId] = useState(state.board.robotTypes?.[0]?.id ?? 'default') // Default to the first registered type when possible.
+  // Keep stable tile IDs for editing and flat cell indices for highlighting. Dragging selects both
+  // kinds of data.
+  const [selection, setSelection] = useState<number[]>([]) // Store IDs for edit actions, independently of square highlighting.
   const [selectedCells, setSelectedCells] = useState<number[]>([]) // Stores highlighted board squares, including empty ones
   const [copiedTiles, setCopiedTiles] = useState<typeof tiles>([]) // Stores copies of selected robots and walls
   const [isPasting, setIsPasting] = useState(false) // Tracks whether the user is choosing where to paste
@@ -55,77 +78,116 @@ export default function Simulator({ state, setState, history: sharedHistory, set
   // Ids, not copies: a tilt during Move Mode moves the pieces, and the move should follow them.
   const [movingIds, setMovingIds] = useState<number[]>([]) // The robots and walls chosen for moving
   const [hover, setHover] = useState<null | { x: number; y: number }>(null) // Square under the pointer while placing
-  const [localHistory, setLocalHistory] = useState<SimulatorState[]>([])
-  const history = sharedHistory ?? localHistory
-  const setHistory = setSharedHistory ?? setLocalHistory
-  const [error, setError] = useState('')
-  const [zoom, setZoom] = useState(1)
+  const [localHistory, setLocalHistory] = useState<SimulatorState[]>([]) // Hold fallback history for a standalone Simulator.
+  const history = sharedHistory ?? localHistory // Prefer the history that App keeps across navigation.
+  const setHistory = setSharedHistory ?? setLocalHistory // Pair history reads with the corresponding setter.
+  const [error, setError] = useState('') // Store the feedback text rendered below the board.
+  const [zoom, setZoom] = useState(1) // Use the fitted cell size at a zoom factor of one.
   const [moveMode, setMoveMode] = useState<MoveMode>('tilt') // All the way, or one square per press
-  const [panelSize, setPanelSize] = useState({ width: 550, height: 520 })
-  const [shortcuts, setShortcuts] = useState(false)
-  const [library, setLibrary] = useState(false)
-  const [width, setWidth] = useState(String(state.board.cols))
-  const [height, setHeight] = useState(String(state.board.rows))
-  const [newLabel, setNewLabel] = useState('')
-  const [newColor, setNewColor] = useState('#3578d4')
-  const panel = useRef<HTMLDivElement>(null)
-  const grid = useRef<HTMLDivElement>(null)
-  const message = useRef<HTMLParagraphElement>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const libraryButton = useRef<HTMLButtonElement>(null)
+  const [panelSize, setPanelSize] = useState({ width: 550, height: 520 }) // Use a provisional pixel budget before the observer measures.
+  const [shortcuts, setShortcuts] = useState(false) // Track whether to show the keyboard shortcut list.
+  const [library, setLibrary] = useState(false) // Track whether the configuration dialog is open.
+  const [width, setWidth] = useState(String(state.board.cols)) // Keep form drafts as strings until Resize is submitted.
+  const [height, setHeight] = useState(String(state.board.rows)) // Reflect the current row count in the size form.
+  const [newLabel, setNewLabel] = useState('') // Hold the draft label for a new type.
+  const [newColor, setNewColor] = useState('#3578d4') // Give the new-type form a starting color.
+  const panel = useRef<HTMLDivElement>(null) // Access the scrollable board viewport.
+  const grid = useRef<HTMLDivElement>(null) // Measure the grid's position for pointer conversion.
+  const message = useRef<HTMLParagraphElement>(null) // Measure the status slot when calculating remaining space.
+  const dialog = useRef<HTMLDialogElement>(null) // Call the native modal dialog methods.
+  const libraryButton = useRef<HTMLButtonElement>(null) // Restore keyboard focus to Browse after closing the library.
+  // A ref holds the gesture's starting position, selection and scroll offsets across pointer events.
   const drag = useRef<null | { start: { x: number; y: number }; base: number[]; baseCells: number[]; pan: boolean; clientX: number; clientY: number; left: number; top: number }>(null)
-  const [region, setRegion] = useState<null | { x: number; y: number; width: number; height: number }>(null)
+  const [region, setRegion] = useState<null | { x: number; y: number; width: number; height: number }>(null) // Keep the drag rectangle in cells for its overlay.
+
+
+  // ============================================================
+  // SECTION: BOARD RENDERING DATA
+  // Purpose: Build row-major occupancy and selection lookups for cell styling and interaction. The
+  // current board dimensions determine the conversion.
+  // ============================================================
+
   const types = state.board.robotTypes ?? []
-  const activeType = typeId === '' ? undefined : types.find((t) => t.id === typeId) ?? types[0]
+  const activeType = typeId === '' ? undefined : types.find((t) => t.id === typeId) ?? types[0] // Honor No type and fall back to the first type if needed.
   const tiles = allTiles(state.board)
-  const cells = new Map(tiles.map((tile) => [tile.y * state.board.cols + tile.x, tile]))
-  const selected = new Set(selection)
+  const cells = new Map(tiles.map((tile) => [tile.y * state.board.cols + tile.x, tile])) // Key occupied cells by row-major index for rendering and hit tests.
+  const selected = new Set(selection) // Look up selected tile IDs during each cell render.
   const tilesToCopy = tiles.filter((tile) => selected.has(tile.id)) // Keeps only robots and walls that are selected
   const tilesToMove = tiles.filter((tile) => movingIds.includes(tile.id)) // Where those pieces are now
   const placing = isPasting || isMoving // Paste or Move Mode: the next board click places the group
-  const highlightedCells = new Set(selectedCells) // NEW: Tracks highlighted board positions
-  const baseSize = cellSizeFor(state.board.cols, state.board.rows, panelSize.width, panelSize.height)
-  const cellSize = baseSize * zoom
+  const highlightedCells = new Set(selectedCells) // Check whether a drawn square belongs to the rectangle
+  // Fit square cells using boardLayout.ts, then multiply by the current zoom. Tiny cells use compact
+  // board styling.
+  const baseSize = cellSizeFor(state.board.cols, state.board.rows, panelSize.width, panelSize.height) // Fit square cells using the current viewport budget.
+  const cellSize = baseSize * zoom // Scale the fitted size by the requested zoom factor.
   // Zoom in far enough to edit any board: at least 4x, or until cells reach their full size.
-  const maxZoom = baseSize > 0 ? Math.max(4, MAX_CELL / baseSize) : 4
-  const largeBoard = state.board.cols * state.board.rows > LARGE_BOARD_CELLS
-  const gap = bondGap(cellSize)
+  const maxZoom = baseSize > 0 ? Math.max(4, MAX_CELL / baseSize) : 4 // Allow at least 4× zoom and more when base cells are tiny.
+  const largeBoard = state.board.cols * state.board.rows > LARGE_BOARD_CELLS // Decide when to show the large-board performance message.
+  const gap = bondGap(cellSize) // Adjust the unbonded edge gap to the drawn square size.
+
+  // Compare the adjacent robot assembly ID for one compass side. Bounds checking prevents flat-index
+  // wrapping.
   /** Whether the robot at (x, y) is bonded to a robot one square away: same group means stuck together. */
   const bondedTo = (x: number, y: number, dx: number, dy: number, polyId: number) => {
     const nx = x + dx, ny = y + dy
     if (nx < 0 || ny < 0 || nx >= state.board.cols || ny >= state.board.rows) return false
-    const other = cells.get(ny * state.board.cols + nx)
-    return other !== undefined && !other.isConcrete && other.polyId === polyId
+    const other = cells.get(ny * state.board.cols + nx) // Read the neighboring piece without scanning the board.
+    return other !== undefined && !other.isConcrete && other.polyId === polyId // Close the seam only when both pieces belong to the same movable group.
   }
+
+
+  // ============================================================
+  // SECTION: UNDO HISTORY
+  // Purpose: Execute a state transition. A new snapshot records the previous board with
+  // recordHistory and is sent back to App; an error is displayed below the board.
+  // ============================================================
 
   function edit(action: (current: SimulatorState) => SimulatorState) {
     try {
-      const next = action(state)
-      if (next === state) { setError(''); return }
-      setHistory((items) => recordHistory(items, state, next))
-      setState(next)
+      const next = action(state) // Evaluate the transition before committing history.
+      if (next === state) { setError(''); return } // Treat an unchanged snapshot as a no-op.
+      setHistory((items) => recordHistory(items, state, next)) // Save the old board before publishing its replacement.
+      setState(next) // Make React render the updated board.
       setError('')
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not update the board.') }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not update the board.') } // Render a useful error without committing a failed transition.
   }
+
+  // Restore the newest snapshot and its size fields, drop one history entry, and clear selection and
+  // feedback.
   function undo() {
-    const previous = history.at(-1)
-    if (!previous) return
-    setState(previous)
-    setWidth(String(previous.board.cols)); setHeight(String(previous.board.rows))
+    const previous = history.at(-1) // Read the latest undo snapshot.
+    if (!previous) return // Ignore Undo when there is no saved snapshot.
+    setState(previous) // Restore the selected history snapshot.
+    setWidth(String(previous.board.cols)); setHeight(String(previous.board.rows)) // Synchronize the size fields with the restored dimensions.
     setHistory((items) => items.slice(0, -1)) // Removes the last history entry
     setSelection([]) // Clears selected robots and walls
     setSelectedCells([]) // Clears highlighted board squares
     setError('') // Clears error messages
   }
+
+
+  // ============================================================
+  // SECTION: GLOBAL AND ONE SQUARE MOVEMENT
+  // Purpose: Arrow buttons and keyboard shortcuts call move, then edit calls moveState. The engine
+  // translates eligible assemblies and React renders the returned board.
+  // ============================================================
+
   function move(direction: Direction) {
     edit((current) => moveState(current, direction, moveMode)) // Moves the robots all the way, or one square
     setSelectedCells([]) // Squares are positions, so they no longer match the robots that moved
   }
 
+
+  // ============================================================
+  // SECTION: TOOL SWITCHING AND CLEARING SELECTION
+  // Purpose: Use a single tool-switch handler for buttons and keys. Cancel pending placement and
+  // clear tile and cell selections when leaving Select.
+  // ============================================================
+
   // Buttons and keyboard shortcuts both switch tools here, so leaving Select
   // always clears the selection the same way.
   function chooseTool(name: Tool) {
-    if (name !== 'select') {
+    if (name !== 'select') { // Leave tile selection and square highlights behind when changing tools.
       setSelectedCells([]) // Removes the highlighted squares
       setSelection([]) // Clears selected robots and walls
     }
@@ -134,6 +196,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     setTool(name)
   }
 
+  // Clear both selection representations used by toolbar actions and board highlights.
   function clearSelection() {
     setSelection([]) // Clears selected robots and walls
     setSelectedCells([]) // Clears highlighted squares
@@ -141,31 +204,39 @@ export default function Simulator({ state, setState, history: sharedHistory, set
 
   // Leaves Paste or Move Mode, so board clicks go back to the current tool.
   function endPlacing() {
-    setIsPasting(false)
-    setIsMoving(false)
-    setMovingIds([])
-    setHover(null)
+    setIsPasting(false) // Disarm the clipboard placement mode.
+    setIsMoving(false) // Disarm live-group placement.
+    setMovingIds([]) // Clear any captured move selection.
+    setHover(null) // Remove the current placement preview anchor.
   }
+
+
+  // ============================================================
+  // SECTION: COPY PASTE AND MOVE PREVIEWS
+  // Purpose: Paste uses a clipboard snapshot; Move tracks live tile IDs so it follows pieces that
+  // tilt after Move is armed. Both wait for a destination click.
+  // ============================================================
 
   // The Paste button and Ctrl/Cmd+V both start here; pasting happens in the Select panel.
   function startPasting() {
-    if (copiedTiles.length === 0) return
+    if (copiedTiles.length === 0) return // Leave Paste disabled until a clipboard snapshot exists.
     clearSelection() // Removes the selection outlines so the preview reads clearly
-    setMovingIds([])
-    setIsMoving(false)
-    setTool('select')
-    setIsPasting(true)
+    setMovingIds([]) // Clear any captured move selection.
+    setIsMoving(false) // Disarm live-group placement.
+    setTool('select') // Expose the placement controls with the Select tool.
+    setIsPasting(true) // Make the next board click choose the clipboard destination.
   }
 
+  // Capture selected IDs and arm the pointer preview for a move.
   function startMoving() {
     if (tilesToCopy.length === 0) return
-    setMovingIds(tilesToCopy.map((tile) => tile.id))
-    setIsPasting(false)
-    setHover(null)
-    setIsMoving(true)
+    setMovingIds(tilesToCopy.map((tile) => tile.id)) // Capture IDs so Move can follow later simulation commands.
+    setIsPasting(false) // Disarm the clipboard placement mode.
+    setHover(null) // Remove the current placement preview anchor.
+    setIsMoving(true) // Treat the next board click as a group destination.
   }
 
-  
+  // Return the top-left corner of the live selection's bounding rectangle.
   function movingOrigin() {
     if (tilesToMove.length === 0) return null // Stops if no tiles were selected for moving
 
@@ -175,7 +246,8 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     }
   }
 
-  
+  // Translate the whole group by destination minus origin, keeping its shape. A tile two columns
+  // right of the origin lands two columns right of the click.
   function getMovePositions(x: number, y: number) {
     const origin = movingOrigin() // Finds the original top-left position
 
@@ -188,7 +260,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     }))
   }
 
-  
+  // Return whether every destination is on the board and empty or occupied by the moving group.
   function canMoveAt(x: number, y: number) {
     const positions = getMovePositions(x, y) // Calculates where the selected tiles would move
 
@@ -206,9 +278,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     })
   }
 
-
-
-
+  // Measure the top-left corner of the copy as it existed when Copy was pressed.
   function copiedOrigin() {
     if (copiedTiles.length === 0) return null // Stops when nothing has been copied
 
@@ -218,8 +288,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     }
   }
 
-
-  
+  // Translate the clipboard shape to the supplied destination anchor.
   function getPastePositions(x: number, y: number) {
     const origin = copiedOrigin() // Finds the copied group's original starting position
 
@@ -232,7 +301,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     }))
   }
 
-  
+  // Return whether the translated copies fit on empty squares.
   function canPasteAt(x: number, y: number) {
     const positions = getPastePositions(x, y) // Calculates the destination squares
 
@@ -250,8 +319,8 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     })
   }
 
-
-  
+  // Clone selected tiles into the editor's in-memory clipboard so later commands cannot change their
+  // saved positions.
   function copySelection() {
     if (tilesToCopy.length === 0) return // Stops if nothing is selected
 
@@ -263,13 +332,18 @@ export default function Simulator({ state, setState, history: sharedHistory, set
   }
 
 
+  // ============================================================
+  // SECTION: PRESET LOADING AND XML IMPORT
+  // Purpose: Both parsed file imports and gallery cards reach load. Create an editable state before
+  // committing it, count skipped pieces, then update size, zoom and selection.
+  // ============================================================
 
   function load(config: Configuration) {
     let next: SimulatorState
     try { next = loadState(config) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load that board.'); return }
     edit(() => next)
     // Pieces outside the board, or on a square another piece already holds, cannot be placed.
-    const skipped = (config.skipped ?? 0) + config.tiles.length - allTiles(next.board).length
+    const skipped = (config.skipped ?? 0) + config.tiles.length - allTiles(next.board).length // Combine parse skips with conflicts discovered while placing pieces.
     if (skipped > 0) setError(`Loaded, but ${skipped} ${skipped === 1 ? 'piece was' : 'pieces were'} skipped: outside the board or on a square that was already filled.`)
     setTypeId(config.robotTypes?.[0]?.id ?? 'default')
     setSelection([]) // Clears selected robots and walls
@@ -279,27 +353,54 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     fit()
     setLibrary(false)
   }
+
+
+  // ============================================================
+  // SECTION: ZOOM CONTROLS
+  // Purpose: Fit resets the scale and scroll origin. changeZoom applies the scale limits used by the
+  // view toolbar.
+  // ============================================================
+
   function fit() {
     setZoom(1)
     if (panel.current) { panel.current.scrollLeft = 0; panel.current.scrollTop = 0 }
   }
+
+  // Clamp the requested scale between the minimum and board-dependent maximum.
   function changeZoom(value: number) { setZoom(Math.max(MIN_ZOOM, Math.min(maxZoom, value))) }
+
+
+  // ============================================================
+  // SECTION: ROBOT TYPE APPEARANCE
+  // Purpose: Use the type ID to replace display metadata without reassigning tile types.
+  // ============================================================
+
   function updateType(type: RobotType) {
     edit((current) => setTypes(current, types.map((t) => t.id === type.id ? type : t), current.board.stickingRules ?? []))
   }
+
+
+  // ============================================================
+  // SECTION: POINTER COORDINATES AND RECTANGULAR SELECTION
+  // Purpose: Subtract the grid origin and divide by cell size to get a zero-based column and row.
+  // Floor to enter the containing cell, then clamp to board edges.
+  // ============================================================
+
   function cellAt(event: PointerEvent): { x: number; y: number } {
-    const rect = grid.current!.getBoundingClientRect()
+    const rect = grid.current!.getBoundingClientRect() // Use the grid bounds as the origin of pointer coordinates.
     return { x: Math.max(0, Math.min(state.board.cols - 1, Math.floor((event.clientX - rect.left) / cellSize))),
       y: Math.max(0, Math.min(state.board.rows - 1, Math.floor((event.clientY - rect.top) / cellSize))) }
   }
+
+  // Capture the pointer for Select or Pan and preserve the starting selection for Shift-drag.
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     
   if (isPasting || isMoving) return // Prevents dragging while Paste Mode or Move Mode is active
     if (event.button !== 0 && event.button !== 1) return
-    const pan = tool === 'pan' || event.button === 1
+    const pan = tool === 'pan' || event.button === 1 // Allow the Pan tool or a middle-button drag to scroll the panel.
     if (!pan && tool !== 'select') return
-    event.preventDefault()
-    event.currentTarget.setPointerCapture(event.pointerId)
+    event.preventDefault() // Prevent the browser’s default action for this handled event.
+    event.currentTarget.setPointerCapture(event.pointerId) // Keep receiving pointer events when the drag leaves the grid.
     // Shift keeps what was selected when the drag began; the rectangle is added to that.
     drag.current = { start: cellAt(event), base: event.shiftKey ? selection : [], baseCells: event.shiftKey ? selectedCells : [], pan,
       clientX: event.clientX, clientY: event.clientY, left: panel.current!.scrollLeft, top: panel.current!.scrollTop }
@@ -310,13 +411,16 @@ export default function Simulator({ state, setState, history: sharedHistory, set
       setSelectedCells([...new Set([...drag.current.baseCells, ...selectCells(state.board, start, start)])])
     }
   }
+
+  // Update the placement anchor, scroll by the drag delta, or derive the inclusive selection
+  // rectangle from its start and current end.
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
     if (placing) { setHover(cellAt(event)); return } // The preview follows the pointer
-    const current = drag.current
+    const current = drag.current // Read the current gesture from its ref.
     if (!current) return
     if (current.pan) {
-      panel.current!.scrollLeft = current.left - event.clientX + current.clientX
-      panel.current!.scrollTop = current.top - event.clientY + current.clientY
+      panel.current!.scrollLeft = current.left - event.clientX + current.clientX // Translate horizontal pointer displacement into board scrolling.
+      panel.current!.scrollTop = current.top - event.clientY + current.clientY // Translate vertical pointer displacement into board scrolling.
     } else {
       const end = cellAt(event) // Gets the square currently under the mouse
       setRegion({
@@ -326,11 +430,17 @@ export default function Simulator({ state, setState, history: sharedHistory, set
         height: Math.abs(end.y - current.start.y) + 1 // Rectangle height
       })
       // Both start again from the snapshot, so dragging back in shrinks the selection.
-      setSelection([...new Set([...current.base, ...selectRegion(state.board, current.start, end)])])
-      setSelectedCells([...new Set([...current.baseCells, ...selectCells(state.board, current.start, end)])])
+      setSelection([...new Set([...current.base, ...selectRegion(state.board, current.start, end)])]) // Recompute selected IDs from the start snapshot and current rectangle.
+      setSelectedCells([...new Set([...current.baseCells, ...selectCells(state.board, current.start, end)])]) // Recompute cell highlights without retaining cells from a wider drag.
     }
   }
 
+
+  // ============================================================
+  // SECTION: ROBOT PLACEMENT WALL PLACEMENT AND EDITING
+  // Purpose: Commit the active Move or Paste preview, or dispatch to the current tool. Normal board
+  // edits go through place; erase delegates to removeTiles in the model.
+  // ============================================================
 
   function clickCell(x: number, y: number, shift = false) {
 
@@ -364,7 +474,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     }
 
 
-    if (tool === 'pan') return
+    if (tool === 'pan') return // A pan click has no board edit to apply.
     if (tool === 'select') {
       const tile = cells.get(y * state.board.cols + x)
       if (!tile) { if (!shift) setSelection([]); return }
@@ -372,17 +482,27 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     } else edit((current) => place(current, x, y, tool, activeType?.id ?? ''))
   }
 
+
+  // ============================================================
+  // SECTION: BOARD FIT AND SCROLLBAR BEHAVIOR
+  // Purpose: ResizeObserver measures the panel border box and reserves borders, padding and the
+  // message slot. Scrollbar appearance does not change the measurement basis.
+  // ============================================================
+
   useEffect(() => {
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver(() => { // Recalculate the fit budget when the outer panel changes size.
       if (!panel.current || !grid.current || !message.current) return
       const panelStyle = getComputedStyle(panel.current)
       const gridStyle = getComputedStyle(grid.current)
       const messageStyle = getComputedStyle(message.current)
+      // Sum numeric CSS pixel values; empty or non-numeric computed values contribute zero.
       const px = (style: CSSStyleDeclaration, ...names: string[]) => names.reduce((sum, name) => sum + (parseFloat(style.getPropertyValue(name)) || 0), 0)
       // Size from the panel's outer box, which scrollbars do not change. Sizing from the
       // space inside the scrollbars made zooming jitter: a scrollbar appeared, the squares
       // shrank to fit, the scrollbar went away, the squares grew back, and so on.
-      const outer = panel.current.getBoundingClientRect()
+      const outer = panel.current.getBoundingClientRect() // Measure the panel border box so scrollbar changes do not affect the budget.
+      // Subtract padding and borders from the outer bounds before reserving the board message and
+      // grid border.
       const inner = {
         width: outer.width - px(panelStyle, 'padding-left', 'padding-right', 'border-left-width', 'border-right-width'),
         height: outer.height - px(panelStyle, 'padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width'),
@@ -399,15 +519,33 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     if (panel.current) observer.observe(panel.current, { box: 'border-box' })
     return () => observer.disconnect()
   }, [])
+
+
+  // ============================================================
+  // SECTION: CONFIGURATION LIBRARY DIALOG
+  // Purpose: Synchronize the library flag with the native modal and restore focus to Browse on
+  // close.
+  // ============================================================
+
   useEffect(() => {
-    if (library) dialog.current?.showModal()
+    if (library) dialog.current?.showModal() // Open the native modal when the editor’s library flag is set.
     else if (dialog.current?.open) { dialog.current.close(); libraryButton.current?.focus() }
   }, [library])
+
+
+  // ============================================================
+  // SECTION: KEYBOARD SHORTCUTS
+  // Purpose: Dispatch commands through the same handlers as buttons. Respect form focus, the modal
+  // and normal browser text copying.
+  // ============================================================
+
   // Reattach with current state so shortcuts and clicks use the same transition path.
   useEffect(() => {
+    // Interpret arrow and tool keys, clipboard shortcuts, Escape and deletion with the current board
+    // state.
     const handle = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement
-      const inField = target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)
+      const inField = target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName) // Leave shortcuts to native editing when a form field has focus.
       // Ctrl/Cmd+C copies the selected pieces and Ctrl/Cmd+V starts pasting them. Typing in a
       // field, or copying text selected on the page, is left to the browser.
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !library && !inField && !window.getSelection()?.toString()) {
@@ -415,27 +553,34 @@ export default function Simulator({ state, setState, history: sharedHistory, set
         if (key === 'c' && tilesToCopy.length) { event.preventDefault(); copySelection(); return }
         if (key === 'v' && copiedTiles.length) { event.preventDefault(); startPasting(); return }
       }
-      if (library || event.ctrlKey || event.metaKey || event.altKey || inField) return
-      if (keys[event.key]) { event.preventDefault(); move(keys[event.key]); return }
-      if (toolKeys[event.key.toLowerCase()]) { event.preventDefault(); chooseTool(toolKeys[event.key.toLowerCase()]); return }
+      if (library || event.ctrlKey || event.metaKey || event.altKey || inField) return // Leave browser modifiers and form editing outside the simulator shortcuts.
+      if (keys[event.key]) { event.preventDefault(); move(keys[event.key]); return } // Send movement shortcuts through the same handler as the arrow pad.
+      if (toolKeys[event.key.toLowerCase()]) { event.preventDefault(); chooseTool(toolKeys[event.key.toLowerCase()]); return } // Share tool switching between keyboard and on-screen controls.
       if (event.key === '?') setShortcuts((value) => !value)
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape') { // Dismiss both selection and active placement using Escape.
         clearSelection() // Clears selected robots, walls, and highlighted squares
         endPlacing() // Cancels Paste Mode and Move Mode
         setError('') // Cancelling also dismisses a "Cannot paste/move here" message
       }
       if ((event.key === 'Delete' || event.key === 'Backspace') && selection.length) {
-        event.preventDefault(); edit((current) => removeTiles(current, selection)); clearSelection()
+        event.preventDefault(); edit((current) => removeTiles(current, selection)); clearSelection() // Prevent the browser’s default action for this handled event.
       }
     }
     window.addEventListener('keydown', handle)
-    return () => window.removeEventListener('keydown', handle)
+    return () => window.removeEventListener('keydown', handle) // Remove this subscription when the effect is cleaned up.
   })
 
+
+  // ============================================================
+  // SECTION: SIMULATOR BOARD RENDERING
+  // Purpose: Convert preview destinations to a set for cell-by-cell rendering. CSS distinguishes
+  // valid and blocked destinations.
+  // ============================================================
+
   // Where the group would land if the square under the pointer were clicked, and whether it fits.
-  const previewPositions = placing && hover ? (isMoving ? getMovePositions(hover.x, hover.y) : getPastePositions(hover.x, hover.y)) : []
-  const previewFits = placing && hover !== null && (isMoving ? canMoveAt(hover.x, hover.y) : canPasteAt(hover.x, hover.y))
-  const previewCells = new Set(previewPositions
+  const previewPositions = placing && hover ? (isMoving ? getMovePositions(hover.x, hover.y) : getPastePositions(hover.x, hover.y)) : [] // Compute hypothetical destinations only while a placement is armed.
+  const previewFits = placing && hover !== null && (isMoving ? canMoveAt(hover.x, hover.y) : canPasteAt(hover.x, hover.y)) // Choose normal or blocked styling using the same destination checks as a click.
+  const previewCells = new Set(previewPositions // Collect on-board destination indices for fast cell highlighting.
     .filter((tile) => tile.x >= 0 && tile.y >= 0 && tile.x < state.board.cols && tile.y < state.board.rows)
     .map((tile) => tile.y * state.board.cols + tile.x))
 
@@ -445,7 +590,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
         <section className="control-panel">
           <h2>Tools</h2>
           <div className="control-row">{(['robot', 'wall', 'erase', 'select', 'pan'] as Tool[]).map((name) => <button type="button" key={name}
-            aria-pressed={tool === name} className={tool === name ? 'active-tool' : ''} onClick={() => chooseTool(name)}>{name}</button>)}</div>
+            aria-pressed={/* Expose the current toggle or selected state. */ tool === name} className={tool === name ? 'active-tool' : ''} onClick={() => chooseTool(name)}>{name}</button>)}</div>
           {tool === 'select' && <>
             {/* Same two-line slot in every mode, so switching modes never moves the panels below. */}
             <p className="control-hint">{isPasting ? 'Click a square to paste the group. Esc cancels.'
@@ -503,10 +648,17 @@ export default function Simulator({ state, setState, history: sharedHistory, set
           </details>}
           <details><summary>Add a type</summary><form className="type-form" onSubmit={(e) => {
             e.preventDefault()
-            const label = newLabel.trim()
+            const label = newLabel.trim() // Reject whitespace-only labels before adding a type.
             if (!label) { setError('Enter a label for the new type.'); return }
             if (types.some((t) => t.label.toLowerCase() === label.toLowerCase())) { setError('Choose a different type label.'); return }
-            const id = crypto.randomUUID()
+
+
+            // ============================================================
+            // SECTION: ROBOT TYPE CREATION
+            // Purpose: Assign a stable ID separate from the user-editable label and color.
+            // ============================================================
+
+            const id = crypto.randomUUID() // Identify the type independently of its editable label.
             edit((s) => setTypes(s, [...types, { id, label, color: newColor }], s.board.stickingRules ?? []))
             setTypeId(id); setNewLabel('')
           }}>
@@ -520,18 +672,27 @@ export default function Simulator({ state, setState, history: sharedHistory, set
           {/* One row: the full names live in each control's label and tooltip. */}
           <div className="control-row config-row"><button ref={libraryButton} title="Browse the bundled configurations" onClick={() => setLibrary(true)}>Browse</button>
             <label className="import-button" title="Import a board from an XML file">Import<input type="file" accept=".xml" className="file-input" aria-label="Import XML"
-            onChange={async (e) => {
-              const file = e.target.files?.[0]; e.target.value = ''
+            onChange={async (e) => { // Send input changes back to the component that owns the value.
+              // Read the selected file as text and parse it before publishing any new board state.
+              const file = e.target.files?.[0]; e.target.value = '' // Read the chosen file and reset the input so it can select the same file again.
               if (!file) return
               try {
-                const config = parseConfiguration(await file.text())
-                if (confirmLargeBoard(config.cols, config.rows)) load(config)
-              } catch (e) { setError(e instanceof Error ? e.message : 'Could not read that file.') }
+                const config = parseConfiguration(await file.text()) // Validate the file before attempting to replace the board.
+                if (confirmLargeBoard(config.cols, config.rows)) load(config) // Ask for confirmation if this input would create an exceptionally large grid.
+              } catch (e) { setError(e instanceof Error ? e.message : 'Could not read that file.') } // Render a useful error without committing a failed transition.
             }} /></label>
             <button className="import-button" aria-label="Export XML" title="Export this board as XML. Robot types are saved for this web simulator; desktop tools may ignore them." onClick={() => {
-              const url = URL.createObjectURL(new Blob([exportState(state)], { type: 'application/xml' }))
+
+
+              // ============================================================
+              // SECTION: XML EXPORT
+              // Purpose: Turn exportState’s XML string into a temporary download URL.
+              // ============================================================
+
+              const url = URL.createObjectURL(new Blob([exportState(state)], { type: 'application/xml' })) // Give the generated XML a browser-downloadable URL.
+              // Trigger a browser download with a temporary anchor, then revoke the object URL.
               const link = document.createElement('a'); link.href = url; link.download = 'tumbletiles-board.xml'; link.click()
-              setTimeout(() => URL.revokeObjectURL(url), 1000)
+              setTimeout(() => URL.revokeObjectURL(url), 1000) // Release the temporary URL after triggering the download.
             }}>Export</button></div>
         </section>
         <div className="control-danger">
@@ -564,9 +725,17 @@ export default function Simulator({ state, setState, history: sharedHistory, set
               that touch stick after each one. Off: they slide all the way. */}
           <button type="button" aria-pressed={moveMode === 'step'} className={moveMode === 'step' ? 'active-tool' : ''}
             title={moveMode === 'step' ? 'Arrows move robots one square. Click to slide them all the way.' : 'Arrows slide robots all the way. Click to move them one square at a time.'}
-            onClick={() => setMoveMode(moveMode === 'step' ? 'tilt' : 'step')}>One square</button>
+            onClick={/* Dispatch this control through its click handler. */ () => setMoveMode(moveMode === 'step' ? 'tilt' : 'step')}>One square</button>
           <form className="toolbar-group board-size" aria-label="Board size" onSubmit={(e) => {
             e.preventDefault() // Prevents the page from refreshing
+
+
+            // ============================================================
+            // SECTION: BOARD RESIZING
+            // Purpose: Convert both fields to numbers and call resize before recording an undo
+            // entry.
+            // ============================================================
+
             const newWidth = Number(width) // Gets the requested width
             const newHeight = Number(height) // Gets the requested height
             if (!confirmLargeBoard(newWidth, newHeight)) return
@@ -591,17 +760,21 @@ export default function Simulator({ state, setState, history: sharedHistory, set
         <div className="board-frame">
           <div ref={panel} className={`board-panel editor-board-panel ${tool === 'pan' ? 'pan-tool' : ''}`}>
           <div ref={grid} className={`board-grid editor-grid ${cellSize < COMPACT_CELL ? 'compact' : ''}`} aria-label="Simulation board" role="group"
-            onPointerDown={pointerDown} onPointerMove={pointerMove}
-            onPointerUp={() => { drag.current = null; setRegion(null) }} onPointerCancel={() => { drag.current = null; setRegion(null) }}
+            onPointerDown={/* Start pointer tracking, selection, or panning. */ pointerDown} onPointerMove={pointerMove}
+            onPointerUp={/* Finish the current pointer gesture. */ () => { drag.current = null; setRegion(null) }} onPointerCancel={() => { drag.current = null; setRegion(null) }}
             onPointerLeave={() => setHover(null)}
             style={{ '--cell': `${cellSize}px`, gridTemplateColumns: `repeat(${state.board.cols}, ${cellSize}px)`, gridTemplateRows: `repeat(${state.board.rows}, ${cellSize}px)` } as CSSProperties}>
             {Array.from({ length: state.board.cols * state.board.rows }, (_, index) => {
-              const x = index % state.board.cols, y = Math.floor(index / state.board.cols)
-              const tile = cells.get(index)
-              const type = types.find((t) => t.id === tile?.typeId)
-              const label = tile?.isConcrete ? 'wall' : tile ? type?.label ?? tile.label ?? 'robot' : 'empty'
+              // Reverse the flat index. The accessible label adds one because user-facing row and
+              // column numbers start at one.
+              const x = index % state.board.cols, y = Math.floor(index / state.board.cols) // Recover the column by remainder and the row by floor division.
+              const tile = cells.get(index) // Look up the piece drawn on this board cell.
+              // Look up the current type so renaming or recoloring it affects every associated
+              // robot.
+              const type = types.find((t) => t.id === tile?.typeId) // Resolve the current appearance through the piece's type ID.
+              const label = tile?.isConcrete ? 'wall' : tile ? type?.label ?? tile.label ?? 'robot' : 'empty' // Name this position for the accessible board-cell label.
               return <div key={index} role="button" tabIndex={0} aria-label={`Column ${x + 1}, row ${y + 1}: ${label}`}
-                aria-pressed={tile ? selected.has(tile.id) : false}
+                aria-pressed={/* Expose the current toggle or selected state. */ tile ? selected.has(tile.id) : false}
                 title={label === 'empty' ? undefined : label}
                 className={`board-cell ${tile ? tile.isConcrete ? 'wall' : 'robot' : ''} ${
                   (tile && selected.has(tile.id)) || highlightedCells.has(index)
@@ -617,11 +790,11 @@ export default function Simulator({ state, setState, history: sharedHistory, set
                     s: bondedTo(x, y, 0, 1, tile.polyId), w: bondedTo(x, y, -1, 0, tile.polyId),
                   }, gap)) : undefined}
                 
-                onClick={() => {             
+                onClick={() => { // Dispatch this control through its click handler.
                   if (tool !== 'select' || isPasting || isMoving) clickCell(x, y) // Allows board clicks during Paste Mode or Move Mode
                 }}
 
-                onKeyDown={(e) => {
+                onKeyDown={(e) => { // Route keyboard input through this control’s handler.
                   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); clickCell(x, y, e.shiftKey) }
                 }} />
             })}

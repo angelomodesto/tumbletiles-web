@@ -1,9 +1,18 @@
-import type { ReactNode } from 'react'
+// Tutorial presentation layer. App passes a step number, instructions, completion state, callbacks
+// and optional board or custom footer. App.css styles the meter, feedback and navigation.
 
-export const TUTORIAL_STEPS = 7
+import type { ReactNode } from 'react' // Type the child content the component can render.
+
+
+// ============================================================
+// SECTION: TUTORIAL STEP FRAME
+// Purpose: Use seven numbered practice lessons, independent of the walkthrough Demo numbering.
+// ============================================================
+
+export const TUTORIAL_STEPS = 7 // Use the shared total for the label and progress calculation.
 
 interface TutorialStepProps {
-  step: number
+  step: number // Current walkthrough stage or tutorial lesson number.
   title: string
   /** One short, active sentence saying what to do. */
   instruction: string
@@ -39,10 +48,18 @@ function TutorialStep({
   onBack,
   onNext,
   onSkip,
-  nextLabel = 'Next →',
+  nextLabel = 'Next →', // Use the normal forward action unless App supplied a custom label.
   footer,
 }: TutorialStepProps) {
-  return (
+
+
+  // ============================================================
+  // SECTION: TUTORIAL PROGRESS AND NAVIGATION
+  // Purpose: Round step / total * 100 for the meter. Show current hints before success feedback, and
+  // enable Next when App reports completion.
+  // ============================================================
+
+  return ( // Return the DOM structure this component should render.
     <div className={'tutorial-step' + (children === undefined ? '' : ' tutorial-step-board')}>
       <div className="step-meter">
         <span className="step-count">
@@ -84,8 +101,8 @@ function TutorialStep({
           <button
             type="button"
             className="tutorial-button"
-            disabled={!done}
-            onClick={onNext}
+            disabled={/* Prevent interaction until its current prerequisites are met. */ !done}
+            onClick={/* Dispatch this control through its click handler. */ onNext}
           >
             {nextLabel}
           </button>
@@ -101,4 +118,4 @@ function TutorialStep({
   )
 }
 
-export default TutorialStep
+export default TutorialStep // Expose the component to the screen that renders it.

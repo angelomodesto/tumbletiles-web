@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import Simulator from './Simulator.tsx'
@@ -208,6 +208,18 @@ describe('Simulator toolbar and board size', () => {
     expect(screen.queryByText('Large board: drawing and dragging may be slow.')).toBeNull()
   })
 
+  it('fits to the walls and robots, not the empty rest of a big board', () => {
+    render(<Harness />)
+    resizeTo(101, 10) // squares of 5px when the whole board fits the 550px test panel
+    fireEvent.click(screen.getByRole('button', { name: 'Column 1, row 1: empty' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fit board' }))
+    // The robot and a one-square margin are 2 by 2 squares, which fit at the 30px maximum.
+    expect(screen.getByText('600%')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear board' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fit board' }))
+    expect(screen.getByText('100%')).toBeTruthy() // an empty board fits whole
+  })
+
   it('lets a board with small squares zoom in past the old 4x limit', () => {
     render(<Harness />)
     resizeTo(101, 10)
@@ -381,3 +393,51 @@ describe('Bonds on the board', () => {
   })
 })
 
+
+describe('The sequence player', () => {
+  const cell = (x: number, y: number, label: string) => screen.getByRole('button', { name: `Column ${x + 1}, row ${y + 1}: ${label}` })
+  const typeSequence = (text: string) => fireEvent.change(screen.getByRole('textbox', { name: 'Tilt sequence' }), { target: { value: text } })
+  const progress = () => document.querySelector('.sequence-progress')!.textContent
+  afterEach(() => vi.useRealTimers())
+
+  it('steps through a typed sequence with full tilts, and Start over puts the board back', () => {
+    render(<Harness />)
+    fireEvent.click(cell(0, 0, 'empty'))
+    fireEvent.click(screen.getByRole('button', { name: 'One square' })) // sequences ignore it
+    typeSequence('e, s n')
+    expect(progress()).toBe('0/3 next E')
+    fireEvent.click(screen.getByRole('button', { name: 'Step' }))
+    expect(cell(14, 0, 'robot')).toBeTruthy()
+    expect(progress()).toBe('1/3 next S')
+    fireEvent.click(screen.getByRole('button', { name: 'Step' }))
+    expect(cell(14, 14, 'robot')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    expect(cell(0, 0, 'robot')).toBeTruthy()
+    expect(progress()).toBe('0/3 next E')
+  })
+
+  it('plays to the end on its own, one tilt at a time', () => {
+    vi.useFakeTimers()
+    render(<Harness />)
+    fireEvent.click(cell(0, 0, 'empty'))
+    typeSequence('ES')
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(cell(14, 0, 'robot')).toBeTruthy()
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(cell(14, 14, 'robot')).toBeTruthy()
+    expect(progress()).toBe('2/2 done')
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(screen.getByRole('button', { name: 'Play' })).toHaveProperty('disabled', true)
+    expect(screen.getByText('Commands').parentElement!.textContent).toBe('Commands 2')
+  })
+
+  it('refuses letters that are not directions', () => {
+    render(<Harness />)
+    typeSequence('NEX')
+    expect(progress()).toBe('')
+    fireEvent.submit(screen.getByRole('form', { name: 'Sequence player' }))
+    expect(screen.getByRole('alert').textContent).toBe('A sequence uses only N, E, S and W. "X" is not a direction.')
+  })
+})

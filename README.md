@@ -30,6 +30,12 @@ copied from the `Verification/` directory of
 credit for them belongs to their authors. See `public/presets/NOTICE.md` for
 details and for the one configuration that was left out.
 
+Four of them, **Reset E-2A**, **Reset E-2C**, **Reset N-2A** and **Reset N-2C**, come
+from that directory's `Reset Sequences/` folder together with their tilt sequences.
+Loading one fills in the sequence player. E-2A and E-2C start with the gadget's state
+tile in different places, and their sequences bring both boards to the same
+configuration, which a test checks tilt by tilt.
+
 ## Requirements
 
 **Node `^22.12.0 || ^24.0.0 || >=26.0.0`.** This is not advisory - on older
@@ -126,6 +132,12 @@ component tests later will mean introducing a `jsdom` environment.
   stick after that square. Pressing the same arrow until nothing moves can
   therefore bond robots that a single full tilt slides past. Each square counts as one
   command and one undo step.
+- **Sequence player:** the row under the status bar plays a tilt sequence, typed or
+  pasted (letters N, E, S, W; spaces, commas and case are ignored, anything else is
+  refused), or filled in by a preset that has one. **Play** runs one tilt every 0.4 s,
+  **Step** plays one, and **Start over** puts back the board from before the first
+  tilt. Sequence letters are always full tilts, even with One square on. Each tilt is
+  an ordinary command, so it is counted and can be undone.
 - **View:** the toolbar above the board zooms with +/− from 50% up to whatever
   gives 30px squares, relative to the fitted cell size. **Pan (H)** or
   middle-button dragging scrolls the enlarged board. **Fit board** resets the

@@ -4,7 +4,8 @@ import type { Direction } from './engine'
 import type { RobotType } from './engine/types'
 import { parseConfiguration } from './engine/xml'
 import type { Configuration } from './engine/xml'
-import { MAX_CELL, cellSizeFor } from './boardLayout'
+import { MAX_CELL, cellSizeFor, contentBounds } from './boardLayout'
+import type { Bounds } from './boardLayout'
 
 
 
@@ -17,11 +18,16 @@ import {
 
 import type { MoveMode, SimulatorState } from './simulatorState'
 import PresetGallery from './PresetGallery'
+import type { Preset } from './presets'
+import { parseSequence } from './sequence'
 import TypeAppearanceEditor from './TypeAppearanceEditor'
 import { bondGap, bondStyle } from './bondStyle'
 import './Simulator.css'
 
 type Tool = 'robot' | 'wall' | 'erase' | 'select' | 'pan'
+/** Time between tilts while a sequence plays: slow enough to follow, fast enough for 45 tilts. */
+const SEQUENCE_DELAY = 400
+
 /** Black is kept for robots with no type, so a type can never look like one. */
 const BLACK_IS_NO_TYPE = 'Black is for robots with no type, which never stick. Pick another color.'
 const arrows: [Direction, string, string][] = [['N', '↑', 'up'], ['W', '←', 'left'], ['S', '↓', 'down'], ['E', '→', 'right']]
@@ -64,7 +70,14 @@ export default function Simulator({ state, setState, history: sharedHistory, set
   const [zoom, setZoom] = useState(1)
   const [moveMode, setMoveMode] = useState<MoveMode>('tilt') // All the way, or one square per press
   const [panelSize, setPanelSize] = useState({ width: 550, height: 520 })
+  const pendingFit = useRef<Bounds | null>(null) // The area Fit is centring, until it has rendered
   const [shortcuts, setShortcuts] = useState(false)
+  // The sequence player: the tilts typed or loaded, how many have been played, and the
+  // board as it was before the first one, so Start over can put it back.
+  const [sequenceText, setSequenceText] = useState('')
+  const [sequencePos, setSequencePos] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const sequenceStart = useRef<SimulatorState | null>(null)
   const [library, setLibrary] = useState(false)
   const [width, setWidth] = useState(String(state.board.cols))
   const [height, setHeight] = useState(String(state.board.rows))
@@ -119,6 +132,46 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     setSelectedCells([]) // Clears highlighted board squares
     setError('') // Clears error messages
   }
+  let sequence: Direction[] = []
+  let sequenceError = ''
+  try { sequence = parseSequence(sequenceText) } catch (e) { sequenceError = e instanceof Error ? e.message : 'Not a sequence.' }
+
+  /** Replaces the sequence and rewinds the player, as typing or loading a board does. */
+  function setSequence(text: string) {
+    setSequenceText(text)
+    setSequencePos(0)
+    setPlaying(false)
+    sequenceStart.current = null
+  }
+  /**
+   * Plays the next tilt. Sequences are always full tilts, as in the papers and the desktop
+   * app, even while One square is on. Each tilt is an ordinary command, so Undo still works.
+   */
+  function stepSequence() {
+    if (sequenceError || sequencePos >= sequence.length) { setPlaying(false); return }
+    if (sequencePos === 0) sequenceStart.current = state
+    edit((current) => moveState(current, sequence[sequencePos], 'tilt'))
+    setSelectedCells([])
+    setSequencePos(sequencePos + 1)
+  }
+  /** Puts back the board from before the first tilt, as one undoable change. */
+  function startSequenceOver() {
+    setPlaying(false)
+    const start = sequenceStart.current
+    if (start) edit(() => start)
+    sequenceStart.current = null
+    setSequencePos(0)
+  }
+  // While playing, one tilt every SEQUENCE_DELAY ms. Each tilt changes the board and the
+  // position, which schedules the next one with the current board; reaching the end stops
+  // the player. Hover and other re-renders do not restart the timer, so moving the mouse
+  // over the board never stalls playback.
+  useEffect(() => {
+    if (!playing) return
+    const timer = setTimeout(stepSequence, SEQUENCE_DELAY)
+    return () => clearTimeout(timer)
+  }, [playing, sequencePos, state]) // eslint-disable-line react-hooks/exhaustive-deps
+
   function move(direction: Direction) {
     edit((current) => moveState(current, direction, moveMode)) // Moves the robots all the way, or one square
     setSelectedCells([]) // Squares are positions, so they no longer match the robots that moved
@@ -266,7 +319,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
 
 
 
-  function load(config: Configuration) {
+  function load(config: Configuration, preset?: Preset) {
     let next: SimulatorState
     try { next = loadState(config) } catch (e) { setError(e instanceof Error ? e.message : 'Could not load that board.'); return }
     edit(() => next)
@@ -274,17 +327,37 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     const skipped = (config.skipped ?? 0) + config.tiles.length - allTiles(next.board).length
     if (skipped > 0) setError(`Loaded, but ${skipped} ${skipped === 1 ? 'piece was' : 'pieces were'} skipped: outside the board or on a square that was already filled.`)
     setTypeId('') // Back to No type, so a loaded board never makes new robots sticky by surprise
+    setSequence(preset?.sequence ?? '') // A preset's own tilt sequence, ready to play
     setSelection([]) // Clears selected robots and walls
     setSelectedCells([]) // Clears highlighted board squares
     setWidth(String(config.cols))
     setHeight(String(config.rows))
-    fit()
+    fit(next.board)
     setLibrary(false)
   }
-  function fit() {
-    setZoom(1)
+  /**
+   * Zooms to the walls and robots (see contentBounds) and scrolls them into the middle.
+   * It never zooms out past the whole-board view, so a board that is mostly full looks
+   * the same as before. The scroll waits for the new square size to render.
+   */
+  function fit(board = state.board) {
+    const box = contentBounds(board)
+    const whole = cellSizeFor(board.cols, board.rows, panelSize.width, panelSize.height)
+    const content = cellSizeFor(box.cols, box.rows, panelSize.width, panelSize.height)
+    setZoom(whole > 0 ? Math.max(1, content / whole) : 1)
+    pendingFit.current = box
     if (panel.current) { panel.current.scrollLeft = 0; panel.current.scrollTop = 0 }
   }
+  // After Fit, centre the fitted area once the squares have their new size.
+  useEffect(() => {
+    const box = pendingFit.current
+    if (!box || !panel.current || !grid.current) return
+    pendingFit.current = null
+    const view = panel.current, outer = view.getBoundingClientRect(), inner = grid.current.getBoundingClientRect()
+    const left = inner.left - outer.left + view.scrollLeft, top = inner.top - outer.top + view.scrollTop
+    view.scrollLeft = Math.max(0, left + box.x * cellSize - (view.clientWidth - box.cols * cellSize) / 2)
+    view.scrollTop = Math.max(0, top + box.y * cellSize - (view.clientHeight - box.rows * cellSize) / 2)
+  }, [cellSize, state])
   function changeZoom(value: number) { setZoom(Math.max(MIN_ZOOM, Math.min(maxZoom, value))) }
   function updateType(type: RobotType) {
     if (colorName(type.color) === 'Black') { setError(BLACK_IS_NO_TYPE); return }
@@ -562,7 +635,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
             <span aria-live="polite">{Math.round(zoom * 100)}%</span>
             <button aria-label="Zoom in" disabled={zoom >= maxZoom} onClick={() => changeZoom(zoom * 1.25)}>+</button>
           </div>
-          <button onClick={fit}>Fit board</button>
+          <button title="Zoom to the walls and robots" onClick={() => fit()}>Fit board</button>
           <button disabled={!history.length} onClick={undo}>Undo</button>
           {/* On: each arrow moves robots one square, a single step of the tilt model, and robots
               that touch stick after each one. Off: they slide all the way. */}
@@ -643,9 +716,27 @@ export default function Simulator({ state, setState, history: sharedHistory, set
           <span><b>Robots</b> {tiles.length - state.board.concrete.length}</span><span><b>Walls</b> {state.board.concrete.length}</span>
           <span><b>Groups</b> {state.board.polyominoes.length}</span><span><b>Commands</b> {state.commands}</span><span><b>Last</b> {arrows.find(([d]) => d === state.lastCommand)?.[2] ?? '—'}</span>
         </div>
+        {/* Plays a tilt sequence: typed, pasted from a paper, or one that came with a preset. */}
+        <div className="sequence-row">
+          <form className="sequence-player" aria-label="Sequence player" onSubmit={(e) => {
+            e.preventDefault()
+            if (sequenceError) { setError(sequenceError); return }
+            setPlaying(!playing)
+          }}>
+            <input aria-label="Tilt sequence" placeholder="Tilts, e.g. NESW" spellCheck={false} value={sequenceText}
+              title="Letters N, E, S and W. Each one is a full tilt, even with One square on."
+              onChange={(e) => { setSequence(e.target.value); setError('') }} />
+            <button type="submit" disabled={!sequence.length || (!playing && sequencePos >= sequence.length)}>{playing ? 'Pause' : 'Play'}</button>
+            <button type="button" disabled={playing || !sequence.length || sequencePos >= sequence.length}
+              onClick={() => { if (sequenceError) setError(sequenceError); else stepSequence() }}>Step</button>
+            <button type="button" disabled={sequencePos === 0} onClick={startSequenceOver}>Start over</button>
+            <span className="sequence-progress" aria-live="polite">{sequence.length > 0 && !sequenceError
+              ? sequencePos < sequence.length ? `${sequencePos}/${sequence.length} next ${sequence[sequencePos]}` : `${sequence.length}/${sequence.length} done` : ''}</span>
+          </form>
+        <button className="shortcuts-toggle" onClick={() => setShortcuts(!shortcuts)}>{shortcuts ? 'Hide shortcuts' : 'Keyboard shortcuts (?)'}</button>
+        </div>
         {shortcuts && <dl className="shortcuts"><dt>↑ ← ↓ →</dt><dd>Move every robot</dd><dt>R / W / E</dt><dd>Robot / wall / erase</dd>
           <dt>V / H</dt><dd>Select / pan</dd><dt>Delete</dt><dd>Delete selected</dd><dt>Escape</dt><dd>Deselect</dd><dt>?</dt><dd>Hide this list</dd></dl>}
-        <button className="shortcuts-toggle" onClick={() => setShortcuts(!shortcuts)}>{shortcuts ? 'Hide shortcuts' : 'Keyboard shortcuts (?)'}</button>
       </main>
     </div>
     <dialog ref={dialog} className="configuration-dialog" aria-labelledby="library-heading" onCancel={() => setLibrary(false)}>

@@ -9,6 +9,8 @@ export interface Preset {
   walls: number
   bytes: number
   description: string
+  /** A tilt sequence that comes with the board, as N/E/S/W letters, played by the sequence player. */
+  sequence?: string
 }
 
 /**

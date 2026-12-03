@@ -76,6 +76,54 @@
       "walls": 1283,
       "bytes": 252031,
       "description": "Two colors of robots, each packed into a small walled chamber whose only exit is at the top. Tilt up to let them out."
+    },
+    {
+      "id": "ResetE2A",
+      "name": "Reset E-2A",
+      "file": "ResetE2A.xml",
+      "cols": 150,
+      "rows": 150,
+      "robots": 7,
+      "walls": 1688,
+      "bytes": 328349,
+      "description": "A gadget board from the research group's verification set, with its 45-tilt reset sequence. Press Play to watch it. Starts in a different state from E-2C but ends in the same place.",
+      "sequence": "ESENESENESENENESNWNESWNESWNESESWSWSWSWNESNWNE"
+    },
+    {
+      "id": "ResetE2C",
+      "name": "Reset E-2C",
+      "file": "ResetE2C.xml",
+      "cols": 150,
+      "rows": 150,
+      "robots": 7,
+      "walls": 1688,
+      "bytes": 328350,
+      "description": "A gadget board from the research group's verification set, with its 47-tilt reset sequence. Press Play to watch it. Starts in a different state from E-2A but ends in the same place.",
+      "sequence": "ESESWSENESENESENENESNWNEWNESWNESESWSWSWSWNENWNE"
+    },
+    {
+      "id": "ResetN2A",
+      "name": "Reset N-2A",
+      "file": "ResetN2A.xml",
+      "cols": 150,
+      "rows": 150,
+      "robots": 7,
+      "walls": 1793,
+      "bytes": 348746,
+      "description": "A gadget board from the research group's verification set, with its 22-tilt reset sequence. Press Play to watch it.",
+      "sequence": "NWNENWNENWNENENSWNENWN"
+    },
+    {
+      "id": "ResetN2C",
+      "name": "Reset N-2C",
+      "file": "ResetN2C.xml",
+      "cols": 150,
+      "rows": 150,
+      "robots": 7,
+      "walls": 1688,
+      "bytes": 328354,
+      "description": "A gadget board from the research group's verification set, with its 21-tilt reset sequence. Press Play to watch it.",
+      "sequence": "NWNESENWNENWNENESWNEN"
     }
   ]
 }

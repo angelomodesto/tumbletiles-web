@@ -353,6 +353,38 @@
   color: var(--color-text-muted);
 }
 
+/* The sequence player and the shortcuts toggle share the row under the status bar, so
+   adding the player does not make the page taller. */
+.sequence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.sequence-player {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.sequence-player input {
+  flex: 1;
+  min-width: 96px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.sequence-progress {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
 .shortcuts-toggle {
   align-self: flex-start;
   border-color: var(--color-border-soft);

@@ -6,7 +6,8 @@ import { loadPresetIndex } from './presets'
 import type { Preset } from './presets'
 
 interface Entry { preset: Preset; config?: Configuration; error?: string }
-export default function PresetGallery({ onLoad }: { onLoad: (config: Configuration) => void }) {
+/** onLoad also gets the preset itself, so a tilt sequence that comes with it can be offered. */
+export default function PresetGallery({ onLoad }: { onLoad: (config: Configuration, preset: Preset) => void }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -31,7 +32,7 @@ export default function PresetGallery({ onLoad }: { onLoad: (config: Configurati
     {error && <p role="alert">{error}</p>}
     {!entries.length && !error && <p role="status">Loading configurations…</p>}
     {entries.map(({ preset, config, error }) => <button type="button" className="preset-card" key={preset.id}
-      disabled={!config} onClick={() => config && onLoad(config)} aria-label={`Load ${preset.name}`}>
+      disabled={!config} onClick={() => config && onLoad(config, preset)} aria-label={`Load ${preset.name}`}>
       {config ? <BoardPreview config={config} name={preset.name} /> : <span className="preview-placeholder">{error ?? 'Loading preview…'}</span>}
       <strong>{preset.name}</strong>
       <span>{preset.cols} × {preset.rows} · {preset.robots} robots</span>

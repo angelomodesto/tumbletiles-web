@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { MAX_CELL, cellSizeFor } from './boardLayout'
+import { MAX_CELL, cellSizeFor, contentBounds } from './boardLayout'
+import { addConcrete, addTile, createBoard } from './engine'
 
 describe('fitting the board to the window', () => {
   it('leaves a small board at the normal cell size', () => {
@@ -39,5 +40,21 @@ describe('fitting the board to the window', () => {
 
   it('copes with a board that has no cells yet', () => {
     expect(cellSizeFor(0, 0, 900, 700)).toBe(MAX_CELL)
+  })
+})
+
+describe('the area Fit zooms to', () => {
+  it('is the walls and robots plus a one-square margin', () => {
+    const board = createBoard(150, 150)
+    addConcrete(board, 10, 20)
+    addTile(board, 40, 30)
+    expect(contentBounds(board)).toEqual({ x: 9, y: 19, cols: 33, rows: 13 })
+  })
+
+  it('stays inside the board and is the whole board when the board is empty', () => {
+    const board = createBoard(20, 10)
+    expect(contentBounds(board)).toEqual({ x: 0, y: 0, cols: 20, rows: 10 })
+    addTile(board, 0, 0); addTile(board, 19, 9)
+    expect(contentBounds(board)).toEqual({ x: 0, y: 0, cols: 20, rows: 10 })
   })
 })

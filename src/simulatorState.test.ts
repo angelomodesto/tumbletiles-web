@@ -5,6 +5,7 @@ import { parseConfiguration } from './engine/xml'
 import { addConcrete, addTile, activateGlues } from './engine'
 import { allTiles, assignType, colorName, exportState, fillCells, initialState, loadState, moveSelectedTiles, moveState, pasteTiles, place, recordHistory, removeTiles, resize, selectCells, selectRegion, setTypes } from './simulatorState'
 import type { SimulatorState } from './simulatorState'
+import { parseSequence } from './sequence'
 const parser = new DOMParser() as unknown as XmlParser
 const types = [
   { id: 'blue', label: 'Blue & <one> "robot"', color: '#0066ff' },
@@ -348,5 +349,31 @@ describe('copy, paste and move', () => {
     const moved = moveSelectedTiles(start, ids, shifted(start, 4, 6))
     expect(allTiles(moved.board).map((t) => [t.x, t.y])).toEqual([[5, 7], [6, 7]])
     expect(moved.board.polyominoes).toHaveLength(1)
+  })
+})
+
+describe('the reset sequences that come with the reset boards', () => {
+  const play = async (id: string) => {
+    const { default: index } = await import('../public/presets/index.json')
+    const preset = index.presets.find((p: { id: string }) => p.id === id)! as { file: string; sequence: string }
+    const { default: xml } = await import(`../public/presets/${preset.file.replace('.xml', '')}.xml?raw`)
+    let state = loadState(parseConfiguration(xml, parser))
+    for (const direction of parseSequence(preset.sequence)) {
+      const next = moveState(state, direction)
+      expect(next).not.toBe(state) // every tilt in the sequence moves something
+      state = next
+    }
+    return state.board.polyominoes.map((p) => p.tiles.map((t) => `${t.x},${t.y}`).sort().join('+')).sort()
+  }
+
+  it('brings E-2A and E-2C, which start in different states, to the same configuration', async () => {
+    const [a, c] = [await play('ResetE2A'), await play('ResetE2C')]
+    expect(a).toEqual(c)
+    expect(a).toHaveLength(4) // the 2 by 2 robot stays one piece, plus three loose state tiles
+  })
+
+  it('plays the N sequences through on their boards', async () => {
+    expect(await play('ResetN2A')).toHaveLength(4)
+    expect(await play('ResetN2C')).toHaveLength(4)
   })
 })

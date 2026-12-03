@@ -6,6 +6,11 @@ taken from the `Verification/` directory of:
 
 https://github.com/ButterM-40/TumbleTiles
 
+`ResetE2A.xml`, `ResetE2C.xml`, `ResetN2A.xml` and `ResetN2C.xml` are the boards in
+that directory's `Reset Sequences/` folder (`E-2A.xml` and so on, renamed without the
+hyphen). Each tilt sequence in `index.json` is the contents of the matching sequence
+file there (`E-2A`, `E-2C`, `N-2A`, `N-2C`), copied unchanged.
+
 They are included so the simulator can reproduce the constructions used in the
 research. All credit for these configurations belongs to their authors.
 

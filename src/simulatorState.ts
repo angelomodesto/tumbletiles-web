@@ -13,15 +13,17 @@ export interface SimulatorState {
 
 export const allTiles = (board: Board): Tile[] => [...board.concrete, ...board.polyominoes.flatMap((p) => p.tiles)]
 export function initialState(): SimulatorState {
+  // No types yet: new robots are black and have no type, so they never stick. Adding a
+  // type (a label and a colour) is how robots come to stick to their own type.
   const board = createBoard(15, 15)
-  board.robotTypes = [{ id: 'default', label: 'Robot', color: '#111318' }]
-  board.stickingRules = [['default', 'default']]
+  board.robotTypes = []
+  board.stickingRules = []
   board.bondingMode = 'same-type'
   return { board, glueFunction: {}, commands: 0, lastCommand: null }
 }
 export function loadState(config: Configuration): SimulatorState {
   const board = configurationToBoard(config)
-  if (!board.robotTypes?.length) board.robotTypes = [...initialState().board.robotTypes!, ...typesFromColors(board, config.glueFunction)]
+  if (!board.robotTypes?.length) board.robotTypes = typesFromColors(board, config.glueFunction)
   board.bondingMode = 'same-type'
   board.stickingRules = board.robotTypes!.map((type) => [type.id, type.id])
   const state = { board, glueFunction: { ...config.glueFunction }, commands: 0, lastCommand: null }

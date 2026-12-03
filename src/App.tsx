@@ -8,7 +8,7 @@ import type { Page } from './SiteHeader.tsx'
 import { hasVisited, markVisited } from './visited'
 import TutorialBoard from './TutorialBoard.tsx'
 import TutorialStep from './TutorialStep.tsx'
-import { TOOLS, TUTORIAL_SIZE } from './tutorialTools'
+import { STICKING_BOARD, TOOLS, TUTORIAL_SIZE, TUTORIAL_TYPE_COLOR } from './tutorialTools'
 import type { Tool } from './tutorialTools'
 import Simulator from './Simulator'
 import { initialState } from './simulatorState'
@@ -34,7 +34,9 @@ function App() {
   const [tutorialRobots, setTutorialRobots] = useState<number[]>([]) // Stores robots placed on the tutorial board
   const [tutorialWalls, setTutorialWalls] = useState<number[]>([]) // Stores walls placed on the tutorial board
   const [tutorialHasMoved, setTutorialHasMoved] = useState(false)
-  const [tutorialStuckMoved, setTutorialStuckMoved] = useState(false) // A stuck pair has moved as one piece
+  const [tutorialTyped, setTutorialTyped] = useState<number[]>([]) // Robots with the tutorial's one type (blue)
+  const [tutorialBlackTouched, setTutorialBlackTouched] = useState(false) // The black robots have touched
+  const [tutorialSticking, setTutorialSticking] = useState(false) // Seen: blue pair held, black pair came apart
   const [tutorialHint, setTutorialHint] = useState('') // Explains why a click did nothing // Tracks whether the user has moved the tutorial robot
   const [visited, setVisited] = useState(hasVisited)
   const [simulator, setSimulator] = useState(initialState)
@@ -120,7 +122,9 @@ function App() {
     setTutorialRobots([])
     setTutorialWalls([])
     setTutorialHasMoved(false)
-    setTutorialStuckMoved(false)
+    setTutorialTyped([])
+    setTutorialBlackTouched(false)
+    setTutorialSticking(false)
     setTutorialWallPlaced(false)
     setTutorialRobotPlaced(false)
     setTutorialHasErased(false)
@@ -145,21 +149,33 @@ function App() {
    * matches what the instructions ask for.
    */
   const goToTutorialStep = (step: number) => {
+    if (step === 6) loadStickingBoard()
     setTutorialStep(step)
     setTutorialHint('') // A hint belongs to the step that produced it
     const tool = TOOL_FOR_STEP[step]
     if (tool !== undefined) setTutorialTool(tool)
   }
 
+  /** Sets up the sticking step: a blue pair with one type, a black pair with none, two ledges. */
+  function loadStickingBoard() {
+    setTutorialRobots([...STICKING_BOARD.typed, ...STICKING_BOARD.untyped])
+    setTutorialTyped(STICKING_BOARD.typed)
+    setTutorialWalls(STICKING_BOARD.walls)
+    setTutorialBlackTouched(false)
+    setTutorialSticking(false)
+    setTutorialHint('')
+  }
+
   /**
-   * Moves the tutorial's robots with the same engine and rules the simulator uses: one
-   * robot type, and robots of the same type stick when they touch. So the steps show
-   * the real model rather than an approximation.
+   * Moves the tutorial's robots with the same engine and rules the simulator uses: robots
+   * of the same type stick when they touch, and black robots, which have no type, never
+   * stick. In the paper's terms the type is an attachment label set to stick to itself, and
+   * no type is the null label. So the steps show what the simulator does.
    */
   const applyTutorialMove = (direction: Direction) => {
     const board = createBoard(TUTORIAL_SIZE, TUTORIAL_SIZE)
-    board.robotTypes = [{ id: 'default', label: 'Robot', color: '#111318' }]
-    board.stickingRules = [['default', 'default']]
+    board.robotTypes = [{ id: 'blue', label: 'Blue', color: TUTORIAL_TYPE_COLOR }]
+    board.stickingRules = [['blue', 'blue']]
     board.bondingMode = 'same-type'
 
     tutorialWalls.forEach((cell) => {
@@ -170,19 +186,26 @@ function App() {
     tutorialRobots.forEach((cell) => {
       const { x, y } = fromIndex(cell, TUTORIAL_SIZE)
       const tile = addTile(board, x, y)
-      if (tile) tile.typeId = 'default'
+      if (tile && tutorialTyped.includes(cell)) tile.typeId = 'blue'
     })
 
-    // Every robot is one type and bonds never break, so touching robots are always stuck.
+    // Typed robots that touch are always stuck (bonds never break); black ones never are.
     activateGlues(board, {})
-    const stuck = board.polyominoes.filter((poly) => poly.tiles.length > 1).flatMap((poly) => poly.tiles)
-    const stuckBefore = stuck.map((tile) => tile.x + ',' + tile.y).join(' ')
     tumble(board, direction, { glueFunction: {} })
-    if (tutorialStep === 6 && stuck.length && stuck.map((tile) => tile.x + ',' + tile.y).join(' ') !== stuckBefore) setTutorialStuckMoved(true)
 
-    setTutorialRobots(
-      board.polyominoes.flatMap((poly) => poly.tiles.map((tile) => toIndex(tile, TUTORIAL_SIZE))),
-    )
+    const tiles = board.polyominoes.flatMap((poly) => poly.tiles)
+    setTutorialRobots(tiles.map((tile) => toIndex(tile, TUTORIAL_SIZE)))
+    setTutorialTyped(tiles.filter((tile) => tile.typeId === 'blue').map((tile) => toIndex(tile, TUTORIAL_SIZE)))
+
+    if (tutorialStep === 6) {
+      const black = tiles.filter((tile) => tile.typeId === undefined)
+      const blackTouching = black.some((a) => black.some((b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1))
+      const blueStuck = board.polyominoes.some((poly) => poly.tiles.length > 1)
+      const touched = tutorialBlackTouched || blackTouching
+      setTutorialBlackTouched(touched)
+      // Done once the blue pair is one piece and the black pair, having touched, came apart.
+      if (blueStuck && touched && !blackTouching) setTutorialSticking(true)
+    }
     setTutorialHasMoved(true) // Records that the step is done
   }
 
@@ -193,6 +216,14 @@ function App() {
       <button type="button" onClick={() => applyTutorialMove('W')}>←</button>
       <button type="button" onClick={() => applyTutorialMove('S')}>↓</button>
       <button type="button" onClick={() => applyTutorialMove('E')}>→</button>
+    </div>
+  )
+
+  /** Step 6 adds a way to put the prepared robots back, since it is played with the arrows only. */
+  const stickingControls = (
+    <div className="tutorial-side">
+      {tutorialArrows}
+      <button type="button" onClick={loadStickingBoard}>Reset board</button>
     </div>
   )
 
@@ -284,7 +315,7 @@ if (showTutorial) {
           <TutorialStep
             step={1}
             title="What you will do"
-            instruction="Build a small board, move everything on it with one command, and see robots of the same type stick together."
+            instruction="Build a small board, move everything on it with one command, and see which robots stick together."
             done
             successText="Ready when you are."
             onBack={leaveTutorial}
@@ -308,6 +339,7 @@ if (showTutorial) {
           >
             <TutorialBoard
               robots={tutorialRobots}
+              typed={tutorialTyped}
               walls={tutorialWalls}
               tool={tutorialTool}
               allowed={['wall']}
@@ -339,6 +371,7 @@ if (showTutorial) {
           >
             <TutorialBoard
               robots={tutorialRobots}
+              typed={tutorialTyped}
               walls={tutorialWalls}
               tool={tutorialTool}
               allowed={['robot']}
@@ -370,6 +403,7 @@ if (showTutorial) {
           >
             <TutorialBoard
               robots={tutorialRobots}
+              typed={tutorialTyped}
               walls={tutorialWalls}
               tool={tutorialTool}
               allowed={['erase']}
@@ -378,6 +412,7 @@ if (showTutorial) {
               onPlaceWall={() => {}}
               onErase={(cell) => {
                 setTutorialRobots(tutorialRobots.filter((c) => c !== cell)) // Removes a robot
+                setTutorialTyped(tutorialTyped.filter((c) => c !== cell))
                 setTutorialWalls(tutorialWalls.filter((c) => c !== cell)) // Removes a wall
                 setTutorialHasErased(true) // Records that the step is done
                 setTutorialHint('')
@@ -402,6 +437,7 @@ if (showTutorial) {
           >
             <TutorialBoard
               robots={tutorialRobots}
+              typed={tutorialTyped}
               walls={tutorialWalls}
               tool={tutorialTool}
               allowed={TOOLS}
@@ -410,6 +446,7 @@ if (showTutorial) {
               onPlaceWall={(cell) => setTutorialWalls([...tutorialWalls, cell])}
               onErase={(cell) => {
                 setTutorialRobots(tutorialRobots.filter((c) => c !== cell))
+                setTutorialTyped(tutorialTyped.filter((c) => c !== cell))
                 setTutorialWalls(tutorialWalls.filter((c) => c !== cell))
               }}
               onBlocked={setTutorialHint}
@@ -422,10 +459,10 @@ if (showTutorial) {
         {tutorialStep === 6 && (
           <TutorialStep
             step={6}
-            title="Touching robots stick"
-            instruction="Every robot here is the same type. Robots of the same type stick when they touch, then move as one piece. Tilt until two robots touch, then tilt again."
-            done={tutorialStuckMoved}
-            successText="They moved together. Stuck robots are drawn as one solid piece."
+            title="Only robots with a type stick"
+            instruction="Blue robots share a type. Black robots have no type. Tilt right so each pair touches, then tilt down onto the ledges."
+            done={tutorialSticking}
+            successText="The blue pair stayed one piece. The black robots came apart: with no type, they never stick."
             hint={tutorialHint}
             onBack={() => goToTutorialStep(5)}
             onNext={() => goToTutorialStep(7)}
@@ -433,18 +470,17 @@ if (showTutorial) {
           >
             <TutorialBoard
               robots={tutorialRobots}
+              typed={tutorialTyped}
               walls={tutorialWalls}
               tool={tutorialTool}
-              allowed={TOOLS}
+              allowed={[]}
+              locked="On this step, use the arrows. Reset board puts the robots back."
               onSelectTool={setTutorialTool}
-              onPlaceRobot={(cell) => setTutorialRobots([...tutorialRobots, cell])}
-              onPlaceWall={(cell) => setTutorialWalls([...tutorialWalls, cell])}
-              onErase={(cell) => {
-                setTutorialRobots(tutorialRobots.filter((c) => c !== cell))
-                setTutorialWalls(tutorialWalls.filter((c) => c !== cell))
-              }}
+              onPlaceRobot={() => {}}
+              onPlaceWall={() => {}}
+              onErase={() => {}}
               onBlocked={setTutorialHint}
-              beside={tutorialArrows}
+              beside={stickingControls}
             />
           </TutorialStep>
         )}
@@ -454,7 +490,7 @@ if (showTutorial) {
           <TutorialStep
             step={7}
             title="That is the whole model"
-            instruction="One command moves every robot until something stops it, and touching robots of the same type stick together. The simulator works the same way, with bigger boards and saved configurations. There you can give robots different types, and only robots of the same type stick."
+            instruction="One command moves every robot until something stops it, and touching robots of the same type stick together. The simulator works the same way, with bigger boards and saved configurations. New robots there are black and never stick, until you add a type and give it to them."
             done
             successText="Tutorial complete."
             footer={

@@ -486,6 +486,14 @@
   margin: 0;
 }
 
+/* The sticking step stacks the arrow pad over a Reset board button. */
+.tutorial-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-8);
+}
+
 .tutorial-board {
   display: grid;
   /* The markup does not set a template here, unlike the simulator board. */

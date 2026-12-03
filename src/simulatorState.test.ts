@@ -12,6 +12,8 @@ const types = [
   { id: 'green', label: 'Green', color: '#008800' },
 ]
 function typed() { return setTypes(initialState(), types, [['blue', 'red']]) }
+/** New boards have no types, so tests that place sticky robots add one called "Robot" first. */
+function withRobot() { return setTypes(initialState(), [{ id: 'default', label: 'Robot', color: '#3578d4' }]) }
 
 describe('persistent simulator state', () => {
   it('keeps a bonded pair rigid across repeated commands when only one tile is blocked', () => {
@@ -38,7 +40,7 @@ describe('persistent simulator state', () => {
     expect(allTiles(state.board)).toEqual(before)
   })
   it('does not mutate undo snapshots', () => {
-    const state = place(initialState(), 0, 0, 'robot', 'default')
+    const state = place(withRobot(), 0, 0, 'robot', 'default')
     moveState(state, 'S')
     expect(allTiles(state.board)[0].y).toBe(0)
   })
@@ -46,7 +48,7 @@ describe('persistent simulator state', () => {
 describe('robot type rules', () => {
   it('ignores legacy glues for untyped or mixed pairs on import and after movement', () => {
     for (const typeId of [undefined, 'default']) {
-      const source = initialState()
+      const source = withRobot()
       addTile(source.board, 1, 1, ['', 'A', '', ''])!.typeId = typeId
       addTile(source.board, 2, 1, ['', '', '', 'A'])
       const imported = loadState(parseConfiguration(exportState(source), parser))
@@ -150,7 +152,7 @@ describe('desktop files: one type per colour that sticks to itself', () => {
 
   it('holds the purple bar in Cat together through tilts, as on the desktop', async () => {
     let state = await load('Cat')
-    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Robot', 'Blue', 'Red', 'Purple'])
+    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Blue', 'Red', 'Purple'])
     expect(groupSizes(state, '#B767EC')).toEqual([6])
     for (const direction of ['N', 'S', 'E', 'W', 'N'] as const) {
       state = moveState(state, direction)
@@ -168,7 +170,7 @@ describe('desktop files: one type per colour that sticks to itself', () => {
 
   it('loads Shuriken as loose robots that tilt, since each colour only sticks to the other', async () => {
     let state = await load('Shuriken')
-    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Robot'])
+    expect(state.board.robotTypes).toEqual([])
     expect(state.board.polyominoes.map((p) => p.tiles.length).every((n) => n === 1)).toBe(true)
     const positions = (s: SimulatorState) => s.board.polyominoes.flatMap((p) => p.tiles).map((t) => `${t.x},${t.y}`).sort()
     const start = positions(state)
@@ -182,7 +184,7 @@ describe('desktop files: one type per colour that sticks to itself', () => {
   it('names colour types in words, not hex codes', async () => {
     expect(['#85AFCD', '#CA736D', '#B767EC', '#E8AC68', '#CAF68A', '#111318'].map(colorName)).toEqual(['Blue', 'Red', 'Purple', 'Orange', 'Green', 'Black'])
     const state = await load('Cat2')
-    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Robot', 'Purple', 'Blue', 'Red', 'Green', 'Orange'])
+    expect(state.board.robotTypes!.map((t) => t.label)).toEqual(['Purple', 'Blue', 'Red', 'Green', 'Orange'])
   })
 
   it('keeps the types a simulator export declares, with no colour types added', async () => {
@@ -198,7 +200,7 @@ describe('desktop files: one type per colour that sticks to itself', () => {
 
 describe('tilts that move nothing', () => {
   it('return the same state, so they are not counted and take no undo step', () => {
-    const state = place(initialState(), 0, 0, 'robot', 'default')
+    const state = place(withRobot(), 0, 0, 'robot', 'default')
     const next = moveState(state, 'W')
     expect(next).toBe(state)
     expect(recordHistory([], state, next)).toEqual([])
@@ -212,7 +214,7 @@ describe('one square at a time', () => {
   const at = (state: SimulatorState) => state.board.polyominoes.flatMap((p) => p.tiles).map((t) => [t.x, t.y])
 
   it('moves every robot one square per command, and a full tilt still slides all the way', () => {
-    const state = place(initialState(), 0, 0, 'robot', 'default')
+    const state = place(withRobot(), 0, 0, 'robot', 'default')
     const stepped = moveState(state, 'E', 'step')
     expect(at(stepped)).toEqual([[1, 0]])
     expect(stepped.commands).toBe(1)
@@ -222,12 +224,12 @@ describe('one square at a time', () => {
   })
 
   it('does not count a step that moves nothing', () => {
-    const state = place(initialState(), 0, 0, 'robot', 'default')
+    const state = place(withRobot(), 0, 0, 'robot', 'default')
     expect(moveState(state, 'W', 'step')).toBe(state)
   })
 
   it('sticks robots that touch after each step, so a robot can catch one it would slide past', () => {
-    let state = place(initialState(), 0, 0, 'robot', 'default')
+    let state = place(withRobot(), 0, 0, 'robot', 'default')
     state = place(state, 1, 3, 'robot', 'default')
     state = place(state, 1, 4, 'wall', '')
     // A full tilt slides the left robot past the held one, and the two never stick.
@@ -244,7 +246,7 @@ describe('one square at a time', () => {
 
 describe('review regressions: meaningful undo entries', () => {
   it('returns the same state for occupied cells, empty erases, unchanged sizes and metadata', () => {
-    const state = place(initialState(), 1, 1, 'robot', 'default')
+    const state = place(withRobot(), 1, 1, 'robot', 'default')
     expect(place(state, 1, 1, 'robot', 'default')).toBe(state)
     expect(place(state, 1, 1, 'wall', 'default')).toBe(state)
     expect(place(state, 0, 0, 'erase', 'default')).toBe(state)
@@ -255,7 +257,7 @@ describe('review regressions: meaningful undo entries', () => {
     expect(setTypes(state, state.board.robotTypes!, state.board.stickingRules!)).toBe(state)
   })
   it('keeps the real action available after more than 30 no-op clicks', () => {
-    const before = initialState()
+    const before = withRobot()
     const placed = place(before, 0, 0, 'robot', 'default')
     let history = recordHistory([], before, placed)
     for (let i = 0; i < 40; i++) history = recordHistory(history, placed, place(placed, 0, 0, 'wall', 'default'))
@@ -286,7 +288,7 @@ describe('filling selected squares', () => {
   })
 
   it('returns the same state when nothing can be placed, so undo gains no step', () => {
-    const start = place(initialState(), 0, 0, 'wall', 'default')
+    const start = place(withRobot(), 0, 0, 'wall', 'default')
     expect(fillCells(start, [0], 'robot', 'default')).toBe(start)
     expect(fillCells(start, [], 'wall', 'default')).toBe(start)
     expect(fillCells(start, [5], 'robot', 'missing-type')).toBe(start)

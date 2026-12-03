@@ -84,9 +84,11 @@ component tests later will mean introducing a `jsdom` environment.
 
 ## Simulator editing
 
-- **Robot types:** pick a placement type, or choose **No type** for robots that
-  move separately. **Add a type** creates a named, colored type; **Edit type**
-  changes its label and color. Adjacent robots bond only when both have the same
+- **Robot types:** a new board has no types, so new robots are black, have
+  **No type**, and never stick (the paper's null label). **Add a type** creates a
+  named, colored type and makes it the placement type; **Edit type** changes its
+  label and color. Black is kept for robots with no type, so a type cannot be
+  black. Loading a board resets the placement type to No type. Adjacent robots bond only when both have the same
   type. Different types and untyped robots never bond, even if imported side
   glues match. Walls never bond. There is no partner-rule editor.
 - **Bonds:** movement keeps existing same-type assemblies rigid and activates
@@ -103,7 +105,10 @@ component tests later will mean introducing a `jsdom` environment.
   Stuck robots are drawn as one solid piece: the line between them takes their
   color, and every unbonded side gets a thin gap, so robots that only touch stay
   visibly apart.
-  The tutorial uses the same rule with one robot type, and has a step on sticking.
+  The tutorial uses the same rule: robots placed there are black with no type, and
+  its sticking step opens a prepared board with a blue pair (one type) and a black
+  pair (no type), where tilting right then down shows the blue pair held as one piece
+  while the black robots come apart.
   Appearance edits commit on blur or Enter, with one undo entry per field edit.
 - **Selection:** use **Select (V)** and drag a rectangle. Shift adds to the
   selection. **Copy**, **Paste**, and **Move** operate on selected robots/walls;

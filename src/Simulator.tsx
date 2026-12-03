@@ -9,7 +9,7 @@ import { MAX_CELL, cellSizeFor } from './boardLayout'
 
 
 import {
-  allTiles, assignType, exportState, initialState, loadState,
+  allTiles, assignType, colorName, exportState, initialState, loadState,
   moveSelectedTiles, moveState, place, pasteTiles, recordHistory, removeTiles, resize, selectCells,
   selectRegion, setTypes
 } from './simulatorState'
@@ -22,6 +22,8 @@ import { bondGap, bondStyle } from './bondStyle'
 import './Simulator.css'
 
 type Tool = 'robot' | 'wall' | 'erase' | 'select' | 'pan'
+/** Black is kept for robots with no type, so a type can never look like one. */
+const BLACK_IS_NO_TYPE = 'Black is for robots with no type, which never stick. Pick another color.'
 const arrows: [Direction, string, string][] = [['N', '↑', 'up'], ['W', '←', 'left'], ['S', '↓', 'down'], ['E', '→', 'right']]
 const keys: Record<string, Direction> = { ArrowUp: 'N', ArrowLeft: 'W', ArrowDown: 'S', ArrowRight: 'E' }
 const toolKeys: Record<string, Tool> = { r: 'robot', w: 'wall', e: 'erase', v: 'select', h: 'pan' }
@@ -46,7 +48,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
   setHistory?: Dispatch<SetStateAction<SimulatorState[]>>
 }) {
   const [tool, setTool] = useState<Tool>('robot')
-  const [typeId, setTypeId] = useState(state.board.robotTypes?.[0]?.id ?? 'default')
+  const [typeId, setTypeId] = useState('') // New robots have no type (black) until a type is picked
   const [selection, setSelection] = useState<number[]>([])
   const [selectedCells, setSelectedCells] = useState<number[]>([]) // Stores highlighted board squares, including empty ones
   const [copiedTiles, setCopiedTiles] = useState<typeof tiles>([]) // Stores copies of selected robots and walls
@@ -271,7 +273,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
     // Pieces outside the board, or on a square another piece already holds, cannot be placed.
     const skipped = (config.skipped ?? 0) + config.tiles.length - allTiles(next.board).length
     if (skipped > 0) setError(`Loaded, but ${skipped} ${skipped === 1 ? 'piece was' : 'pieces were'} skipped: outside the board or on a square that was already filled.`)
-    setTypeId(config.robotTypes?.[0]?.id ?? 'default')
+    setTypeId('') // Back to No type, so a loaded board never makes new robots sticky by surprise
     setSelection([]) // Clears selected robots and walls
     setSelectedCells([]) // Clears highlighted board squares
     setWidth(String(config.cols))
@@ -285,6 +287,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
   }
   function changeZoom(value: number) { setZoom(Math.max(MIN_ZOOM, Math.min(maxZoom, value))) }
   function updateType(type: RobotType) {
+    if (colorName(type.color) === 'Black') { setError(BLACK_IS_NO_TYPE); return }
     edit((current) => setTypes(current, types.map((t) => t.id === type.id ? type : t), current.board.stickingRules ?? []))
   }
   function cellAt(event: PointerEvent): { x: number; y: number } {
@@ -497,7 +500,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
             <option value="">No type (moves separately)</option>
             {types.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
           </select></label>
-          <p className="control-hint">Only same types stick.</p>
+          <p className="control-hint">Only same types stick. Black robots have no type.</p>
           {activeType && <details className="type-editor"><summary>Edit type</summary>
             <TypeAppearanceEditor key={`${activeType.id}:${activeType.label}:${activeType.color}`} type={activeType} onCommit={updateType} />
           </details>}
@@ -506,6 +509,7 @@ export default function Simulator({ state, setState, history: sharedHistory, set
             const label = newLabel.trim()
             if (!label) { setError('Enter a label for the new type.'); return }
             if (types.some((t) => t.label.toLowerCase() === label.toLowerCase())) { setError('Choose a different type label.'); return }
+            if (colorName(newColor) === 'Black') { setError(BLACK_IS_NO_TYPE); return }
             const id = crypto.randomUUID()
             edit((s) => setTypes(s, [...types, { id, label, color: newColor }], s.board.stickingRules ?? []))
             setTypeId(id); setNewLabel('')

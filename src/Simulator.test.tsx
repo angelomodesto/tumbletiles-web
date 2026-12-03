@@ -24,6 +24,13 @@ beforeAll(() => {
 
 afterEach(cleanup)
 
+/** Adds a robot type through the sidebar form; it becomes the placement type. */
+function addType(label: string) {
+  const input = screen.getByLabelText('New type label')
+  fireEvent.change(input, { target: { value: label } })
+  fireEvent.submit(input.closest('form')!)
+}
+
 function Harness() {
   const [state, setState] = useState(initialState)
   return <Simulator state={state} setState={setState} />
@@ -32,10 +39,9 @@ function Harness() {
 describe('Simulator errors', () => {
   it('render below the board, so showing one never moves it', () => {
     const { container } = render(<Harness />)
-    const label = screen.getByLabelText('New type label')
-    // "Robot" is the default type's label, so adding it again is refused.
-    fireEvent.change(label, { target: { value: 'Robot' } })
-    fireEvent.submit(label.closest('form')!)
+    // A label that is already taken is refused.
+    addType('Blue')
+    addType('Blue')
 
     const error = screen.getByRole('alert')
     const board = container.querySelector('.editor-board-panel')!
@@ -84,6 +90,7 @@ describe('Simulator square selection', () => {
 
   it('applies No type to split a selected pair, and Undo restores the bond', () => {
     const { container } = render(<Harness />)
+    addType('Robot')
     fireEvent.click(screen.getByRole('button', { name: 'Column 1, row 1: empty' }))
     fireEvent.click(screen.getByRole('button', { name: 'Column 2, row 1: empty' }))
     const status = () => container.querySelector('.status-bar')!.textContent
@@ -164,8 +171,8 @@ describe('Simulator copy, paste and move', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move' }))
     fireEvent.keyDown(window, { key: 'ArrowLeft' }) // robots slide to x = 1 and x = 2, now one apart
     fireEvent.click(cell(5, 5, 'empty'))
-    expect(cell(5, 5, 'Robot')).toBeTruthy()
-    expect(cell(6, 5, 'Robot')).toBeTruthy()
+    expect(cell(5, 5, 'robot')).toBeTruthy()
+    expect(cell(6, 5, 'robot')).toBeTruthy()
     expect(count('.board-cell.robot')).toBe(2)
   })
 })
@@ -251,7 +258,7 @@ describe('Simulator messages and guards from the break-it run', () => {
     drag([0, 0], [[0, 0]])
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
     fireEvent.click(screen.getByRole('button', { name: 'Paste' }))
-    fireEvent.click(cell(3, 3, 'Robot'))
+    fireEvent.click(cell(3, 3, 'robot'))
     expect(alert()).toMatch(/Cannot paste here/)
   }
 
@@ -315,6 +322,7 @@ describe('Bonds on the board', () => {
 
   it('draws stuck robots as one piece and robots that only touch apart', () => {
     render(<Harness />)
+    addType('Robot')
     fireEvent.click(cell(0, 0, 'empty')); fireEvent.click(cell(1, 0, 'empty'))
     fireEvent.change(screen.getByLabelText('Placement type'), { target: { value: '' } })
     fireEvent.click(cell(0, 2, 'empty')); fireEvent.click(cell(1, 2, 'empty'))
@@ -340,14 +348,27 @@ describe('Bonds on the board', () => {
     expect(oneSquare.getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'Move all robots right' }).title).toBe('Move all robots right one square (→)')
     fireEvent.click(screen.getByRole('button', { name: 'Move all robots right' }))
-    expect(cell(1, 0, 'Robot')).toBeTruthy()
+    expect(cell(1, 0, 'robot')).toBeTruthy()
     fireEvent.keyDown(window, { key: 'ArrowRight' })
-    expect(cell(2, 0, 'Robot')).toBeTruthy()
+    expect(cell(2, 0, 'robot')).toBeTruthy()
     expect(screen.getByText('Commands').parentElement!.textContent).toBe('Commands 2')
     fireEvent.click(oneSquare)
     expect(oneSquare.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(screen.getByRole('button', { name: 'Move all robots right' }))
-    expect(cell(14, 0, 'Robot')).toBeTruthy()
+    expect(cell(14, 0, 'robot')).toBeTruthy()
+  })
+
+  it('places black robots with no type that never stick, and keeps black for them', () => {
+    const { container } = render(<Harness />)
+    expect((screen.getByLabelText('Placement type') as HTMLSelectElement).value).toBe('')
+    fireEvent.click(cell(0, 0, 'empty')); fireEvent.click(cell(1, 0, 'empty'))
+    expect(cell(0, 0, 'robot').style.backgroundColor).toBe('var(--color-robot)')
+    expect(cell(0, 0, 'robot').style.boxShadow).toMatch(/inset -\d+px 0/) // a gap: not stuck
+    expect(screen.getByText('Groups').parentElement!.textContent).toBe('Groups 2')
+    fireEvent.change(screen.getByLabelText('New type color'), { target: { value: '#111318' } })
+    addType('Night')
+    expect(screen.getByRole('alert').textContent).toBe('Black is for robots with no type, which never stick. Pick another color.')
+    expect(container.querySelectorAll('select[aria-label="Placement type"] option')).toHaveLength(1)
   })
 
   it('does not count a tilt that moves nothing', () => {

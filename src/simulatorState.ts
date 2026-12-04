@@ -5,30 +5,34 @@ import { configurationToBoard, serializeConfiguration } from './engine/xml'
 import type { Configuration } from './engine/xml'
 
 export interface SimulatorState {
-  board: Board
-  glueFunction: GlueFunction
-  commands: number
-  lastCommand: Direction | null
+  board: Board // the squares, robots and walls
+  glueFunction: GlueFunction // glue strengths from the loaded file
+  commands: number // how many moves have counted
+  lastCommand: Direction | null // last direction pressed
 }
 
+// Walls and robots together in one list.
 export const allTiles = (board: Board): Tile[] => [...board.concrete, ...board.polyominoes.flatMap((p) => p.tiles)]
 export function initialState(): SimulatorState {
   // No types yet: new robots are black and have no type, so they never stick. Adding a
   // type (a label and a colour) is how robots come to stick to their own type.
-  const board = createBoard(15, 15)
-  board.robotTypes = []
-  board.stickingRules = []
-  board.bondingMode = 'same-type'
-  return { board, glueFunction: {}, commands: 0, lastCommand: null }
+  const board = createBoard(15, 15) // a 15 by 15 empty board
+  board.robotTypes = [] // no robot types
+  board.stickingRules = [] // so no sticking rules
+  board.bondingMode = 'same-type' // only same types stick
+  return { board, glueFunction: {}, commands: 0, lastCommand: null } // nothing moved yet
 }
 export function loadState(config: Configuration): SimulatorState {
-  const board = configurationToBoard(config)
+  const board = configurationToBoard(config) // build the board from the file
+  // no types in the file: make them from colours
   if (!board.robotTypes?.length) board.robotTypes = typesFromColors(board, config.glueFunction)
-  board.bondingMode = 'same-type'
+  board.bondingMode = 'same-type' // only same types stick
+  // each type sticks to itself and nothing else
   board.stickingRules = board.robotTypes!.map((type) => [type.id, type.id])
+  // the new simulator state
   const state = { board, glueFunction: { ...config.glueFunction }, commands: 0, lastCommand: null }
-  reassemble(state)
-  return state
+  reassemble(state) // regroup the robots under that rule
+  return state // hand it to the screen
 }
 /**
  * Files from the desktop app have no robot types. There, robots stick through matching glue
@@ -41,43 +45,54 @@ export function loadState(config: Configuration): SimulatorState {
  * existed on the desktop.
  */
 function typesFromColors(board: Board, glueFunction: GlueFunction): RobotType[] {
+  // is this a real glue the file lists?
   const listed = (glue: string) => glue !== '' && Object.hasOwn(glueFunction, glue)
+  // do two such robots stick: north = south glue, or east = west?
   const sticksToItself = ([n, e, s, w]: Tile['glues']) => (listed(n) && n === s) || (listed(e) && e === w)
+  // robots that have a colour
   const robots = board.polyominoes.flatMap((p) => p.tiles).filter((tile) => tile.color)
+  // colours whose robots stick to each other
   const selfSticking = new Set(robots.filter((tile) => sticksToItself(tile.glues)).map((tile) => tile.color!.toUpperCase()))
-  const types = new Map<string, RobotType>()
-  for (const tile of robots) {
-    const color = tile.color!.toUpperCase()
-    if (!selfSticking.has(color)) continue
-    const id = `color-${color.slice(1).toLowerCase()}`
+  const types = new Map<string, RobotType>() // colour -> type
+  for (const tile of robots) { // go through the robots
+    const color = tile.color!.toUpperCase() // compare colours ignoring case
+    if (!selfSticking.has(color)) continue // this colour stays untyped
+    const id = `color-${color.slice(1).toLowerCase()}` // type id made from the colour
+    // create the type once per colour
     if (!types.has(id)) types.set(id, { id, label: uniqueName(colorName(color), types), color })
-    tile.typeId = id
+    tile.typeId = id // give the robot that type
   }
-  return [...types.values()]
+  return [...types.values()] // the list of new types
 }
 
 /** A plain colour word for a hex colour, so imported types read "Blue", not "#85AFCD". */
 export function colorName(hex: string): string {
-  const value = parseInt(hex.replace('#', ''), 16)
+  const value = parseInt(hex.replace('#', ''), 16) // the hex colour as one number
+  // split into red, green, blue, each from 0 to 1
   const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((c) => c / 255)
+  // brightest, darkest and overall lightness
   const max = Math.max(r, g, b), min = Math.min(r, g, b), lightness = (max + min) / 2
+  // how strong the colour is (0 = grey)
   const saturation = max === min ? 0 : (max - min) / (1 - Math.abs(2 * lightness - 1))
-  if (lightness < 0.15) return 'Black'
+  if (lightness < 0.15) return 'Black' // very dark counts as black
+  // weak colours are black, white or grey
   if (saturation < 0.15) return lightness < 0.2 ? 'Black' : lightness > 0.85 ? 'White' : 'Gray'
+  // position on the colour wheel (hue)
   const hue = max === r ? 60 * (((g - b) / (max - min)) % 6) : max === g ? 60 * ((b - r) / (max - min) + 2) : 60 * ((r - g) / (max - min) + 4)
-  const degrees = (hue + 360) % 360
+  const degrees = (hue + 360) % 360 // make it 0 to 359 degrees
+  // upper limit of each colour's slice of the wheel
   const names: [number, string][] = [[15, 'Red'], [45, 'Orange'], [70, 'Yellow'], [160, 'Green'], [195, 'Teal'], [255, 'Blue'], [290, 'Purple'], [335, 'Pink'], [360, 'Red']]
-  const name = names.find(([limit]) => degrees < limit)![1]
-  return name === 'Orange' && lightness < 0.4 ? 'Brown' : name
+  const name = names.find(([limit]) => degrees < limit)![1] // first slice the hue falls in
+  return name === 'Orange' && lightness < 0.4 ? 'Brown' : name // dark orange is called brown
 }
 
 /** "Blue", then "Blue 2", "Blue 3" for further colours with the same name. */
 function uniqueName(name: string, types: Map<string, RobotType>): string {
-  const taken = new Set([...types.values()].map((type) => type.label))
-  if (!taken.has(name)) return name
-  let n = 2
-  while (taken.has(`${name} ${n}`)) n++
-  return `${name} ${n}`
+  const taken = new Set([...types.values()].map((type) => type.label)) // names already used
+  if (!taken.has(name)) return name // free: use it
+  let n = 2 // otherwise start numbering at 2
+  while (taken.has(`${name} ${n}`)) n++ // until the number is free
+  return `${name} ${n}` // numbered name
 }
 /**
  * How far one command moves the robots: 'tilt' slides them until nothing can move, then
@@ -88,43 +103,51 @@ export type MoveMode = 'tilt' | 'step'
 
 /** A command that moves nothing returns the same state, so it is not counted and takes no undo step. */
 export function moveState(state: SimulatorState, direction: Direction, mode: MoveMode = 'tilt'): SimulatorState {
-  const next = structuredClone(state)
-  if (mode === 'step') {
-    step(next.board, direction)
-    activateGlues(next.board, next.glueFunction)
-  } else {
+  const next = structuredClone(state) // work on a copy, so undo can return to the old state
+  if (mode === 'step') { // One square mode
+    step(next.board, direction) // move everything one square
+    activateGlues(next.board, next.glueFunction) // then stick touching robots
+  } else { // full tilt
+    // slide until nothing moves, then stick
     tumble(next.board, direction, { glueFunction: next.glueFunction })
   }
-  const before = state.board.polyominoes.flatMap((p) => p.tiles)
+  const before = state.board.polyominoes.flatMap((p) => p.tiles) // robots before the move
+  // robots after the move, by id
   const after = new Map(next.board.polyominoes.flatMap((p) => p.tiles).map((tile) => [tile.id, tile]))
+  // nothing changed place: return the old state
   if (before.every((tile) => after.get(tile.id)?.x === tile.x && after.get(tile.id)?.y === tile.y)) return state
-  next.commands++
-  next.lastCommand = direction
-  return next
+  next.commands++ // count the move
+  next.lastCommand = direction // remember the direction
+  return next // the new state
 }
 
 /** Editing changes the construction: recompute connected assemblies from its current contacts. */
 function reassemble(state: SimulatorState): void {
+  // Split every group into single robots, then stick them again from how they touch now.
   state.board.polyominoes = state.board.polyominoes.flatMap((p) => p.tiles).map((tile) => {
-    const id = state.board.nextPolyId++
-    tile.polyId = id
-    return { id, tiles: [tile] }
+    const id = state.board.nextPolyId++ // new group id
+    tile.polyId = id // point the robot at it
+    return { id, tiles: [tile] } // a group of one
   })
-  activateGlues(state.board, state.glueFunction)
+  activateGlues(state.board, state.glueFunction) // rejoin touching robots that may stick
 }
 export function place(state: SimulatorState, x: number, y: number, tool: 'robot' | 'wall' | 'erase', typeId: string): SimulatorState {
+  // ignore a square that is off the board
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= state.board.cols || y >= state.board.rows) return state
+  // erase: remove whatever is on this square
   if (tool === 'erase') return removeTiles(state, allTiles(state.board).filter((t) => t.x === x && t.y === y).map((t) => t.id))
+  // square already occupied: do nothing
   if (allTiles(state.board).some((t) => t.x === x && t.y === y)) return state
-  const next = structuredClone(state)
-  if (tool === 'wall') addConcrete(next.board, x, y)
-  else {
+  const next = structuredClone(state) // copy before changing
+  if (tool === 'wall') addConcrete(next.board, x, y) // place a wall
+  else { // place a robot
+    // ignore a type that does not exist
     if (typeId && !next.board.robotTypes?.some((t) => t.id === typeId)) return state
-    const tile = addTile(next.board, x, y)
-    if (tile) tile.typeId = typeId || undefined
-    activateGlues(next.board, next.glueFunction)
+    const tile = addTile(next.board, x, y) // add the robot
+    if (tile) tile.typeId = typeId || undefined // '' means no type
+    activateGlues(next.board, next.glueFunction) // it may stick to a neighbour right away
   }
-  return next
+  return next // the new state
 }
 
 /**
@@ -165,47 +188,61 @@ export function moveSelectedTiles(state: SimulatorState, ids: number[], position
 
 
 export function removeTiles(state: SimulatorState, ids: number[]): SimulatorState {
+  // none of these ids exist: nothing to do
   if (!allTiles(state.board).some((t) => ids.includes(t.id))) return state
-  const next = structuredClone(state)
-  const selected = new Set(ids)
-  next.board.concrete = next.board.concrete.filter((t) => !selected.has(t.id))
+  const next = structuredClone(state) // copy before changing
+  const selected = new Set(ids) // ids to remove
+  next.board.concrete = next.board.concrete.filter((t) => !selected.has(t.id)) // remove walls
+  // remove robots from their groups
   next.board.polyominoes.forEach((p) => { p.tiles = p.tiles.filter((t) => !selected.has(t.id)) })
-  reassemble(next)
-  return next
+  reassemble(next) // regroup, since removing can split a group (this also clears empty groups)
+  return next // the new state
 }
 export function assignType(state: SimulatorState, ids: number[], typeId?: string): SimulatorState {
+  // ignore a type that does not exist
   if (typeId !== undefined && !state.board.robotTypes?.some((t) => t.id === typeId)) return state
+  // every chosen robot already has it: nothing to do
   if (!allTiles(state.board).some((t) => !t.isConcrete && ids.includes(t.id) && t.typeId !== typeId)) return state
-  const next = structuredClone(state)
-  const selected = new Set(ids)
-  for (const tile of allTiles(next.board)) {
+  const next = structuredClone(state) // copy before changing
+  const selected = new Set(ids) // chosen ids
+  for (const tile of allTiles(next.board)) { // every tile
+    // set the type on chosen robots; walls are skipped
     if (!tile.isConcrete && selected.has(tile.id)) { tile.typeId = typeId }
   }
-  reassemble(next)
-  return next
+  reassemble(next) // regroup under the new types
+  return next // the new state
 }
 export function setTypes(state: SimulatorState, types: RobotType[], _rules?: StickingRule[]): SimulatorState {
+  // Whatever rules are passed in are ignored: each type always sticks to itself only.
   const rules: StickingRule[] = types.map((type) => [type.id, type.id])
-  if (JSON.stringify(state.board.robotTypes ?? []) === JSON.stringify(types)
+  if (JSON.stringify(state.board.robotTypes ?? []) === JSON.stringify(types) // same types as before
+    // and same rules: nothing to do
     && JSON.stringify(state.board.stickingRules ?? []) === JSON.stringify(rules)) return state
-  const next = structuredClone(state)
-  next.board.robotTypes = structuredClone(types)
-  next.board.stickingRules = structuredClone(rules)
+  const next = structuredClone(state) // copy before changing
+  next.board.robotTypes = structuredClone(types) // save the new types
+  next.board.stickingRules = structuredClone(rules) // save the matching rules
+  // regroup only if the rules changed, not for a rename or recolour
   if (JSON.stringify(state.board.stickingRules ?? []) !== JSON.stringify(rules)) reassemble(next)
-  return next
+  return next // the new state
 }
 export function resize(state: SimulatorState, cols: number, rows: number): SimulatorState {
+  // size must be whole numbers of at least 1
   if (![cols, rows].every((n) => Number.isInteger(n) && n >= 1)) throw new Error('Board dimensions must be whole numbers of at least 1.')
-  if (cols === state.board.cols && rows === state.board.rows) return state
+  if (cols === state.board.cols && rows === state.board.rows) return state // same size: nothing to do
+  // would anything fall outside the new size?
   if (allTiles(state.board).some((t) => t.x >= cols || t.y >= rows)) {
+    // refuse rather than delete it
     throw new Error('Remove the tiles outside the new dimensions before shrinking. Your board has been kept intact.')
   }
-  const next = structuredClone(state)
-  next.board = { ...next.board, cols, rows }
-  return next
+  const next = structuredClone(state) // copy before changing
+  next.board = { ...next.board, cols, rows } // set the new width and height
+  return next // the new state
 }
 export function selectRegion(board: Board, start: { x: number; y: number }, end: { x: number; y: number }): number[] {
+  // Ids of the tiles inside the dragged rectangle, whichever corner the drag started from.
+  // inside left and right
   return allTiles(board).filter((t) => t.x >= Math.min(start.x, end.x) && t.x <= Math.max(start.x, end.x)
+    // inside top and bottom
     && t.y >= Math.min(start.y, end.y) && t.y <= Math.max(start.y, end.y)).map((t) => t.id)
 }
 
@@ -240,15 +277,17 @@ export function selectCells(
  * so an empty fill never becomes an undo step.
  */
 export function fillCells(state: SimulatorState, cells: number[], tool: 'robot' | 'wall', typeId: string): SimulatorState {
+  // fill with robots needs a type that exists (the screens do not call this function)
   if (tool === 'robot' && !state.board.robotTypes?.some((t) => t.id === typeId)) return state
-  const positions = cells.map((index) => fromIndex(index, state.board.cols))
-  const next = structuredClone(state)
+  const positions = cells.map((index) => fromIndex(index, state.board.cols)) // cell numbers to x, y
+  const next = structuredClone(state) // copy before changing
+  // walls: keep the copy only if one was added
   if (tool === 'wall') return addConcretes(next.board, positions).length ? next : state
-  const added = addTiles(next.board, positions)
-  if (!added.length) return state
-  for (const tile of added) tile.typeId = typeId
-  activateGlues(next.board, next.glueFunction)
-  return next
+  const added = addTiles(next.board, positions) // add the robots
+  if (!added.length) return state // nothing was free
+  for (const tile of added) tile.typeId = typeId // give them the type
+  activateGlues(next.board, next.glueFunction) // stick the ones that touch
+  return next // the new state
 }
 
 
@@ -291,15 +330,19 @@ export function pasteTiles(
 
 
 export function exportState(state: SimulatorState): string {
-  const { board } = state
+  const { board } = state // the board being saved
+  // write the XML for every wall and robot
   return serializeConfiguration(board.cols, board.rows, allTiles(board).map((t) => {
-    const type = board.robotTypes?.find((type) => type.id === t.typeId)
-    return { ...t, cell: t.y * board.cols + t.x, color: type?.color ?? t.color,
+    const type = board.robotTypes?.find((type) => type.id === t.typeId) // the robot's type, if any
+    return { ...t, cell: t.y * board.cols + t.x, color: type?.color ?? t.color, // its cell number and colour
+      // its label, and its group so it reloads the same way
       label: type?.label ?? t.label, assembly: t.isConcrete ? undefined : t.polyId }
+  // plus board width, glue strengths, types and rules
   }), board.cols, state.glueFunction, board.robotTypes, board.stickingRules)
 }
 
 /** No-op edits must not evict meaningful actions from the bounded undo stack. */
 export function recordHistory(history: SimulatorState[], current: SimulatorState, next: SimulatorState): SimulatorState[] {
+  // Keep at most 30 undo steps: the newest 29 plus the current one.
   return next === current ? history : [...history.slice(-29), current]
 }

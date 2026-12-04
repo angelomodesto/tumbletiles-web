@@ -14,58 +14,61 @@ import { DEFAULT_GLUE_FUNCTION, DEFAULT_TEMPERATURE, activateGlues } from './glu
  * stops the one at the front.
  */
 export function step(board: Board, direction: Direction): boolean {
-  const { dx, dy } = DELTA[direction]
-  const tiles = occupancy(board)
-  const blocked = new Set<number>()
+  const { dx, dy } = DELTA[direction] // how far one square is in this direction
+  const tiles = occupancy(board) // who is on each square right now, robots and walls
+  const blocked = new Set<number>() // ids of the groups that cannot move
 
-  let marked = true
-  while (marked) {
-    marked = false
+  let marked = true // true while the last pass found a newly blocked group
+  while (marked) { // repeat until a whole pass blocks nothing new
+    marked = false // assume this is the last pass
 
-    for (const poly of board.polyominoes) {
-      if (blocked.has(poly.id)) continue
+    for (const poly of board.polyominoes) { // check every group of stuck robots
+      if (blocked.has(poly.id)) continue // already known to be blocked
 
-      for (const tile of poly.tiles) {
-        const nx = tile.x + dx
-        const ny = tile.y + dy
+      for (const tile of poly.tiles) { // one blocked robot blocks its whole group
+        const nx = tile.x + dx // column it wants to move to
+        const ny = tile.y + dy // row it wants to move to
 
-        if (!inBounds(board, nx, ny)) {
-          blocked.add(poly.id)
-          marked = true
-          break
+        if (!inBounds(board, nx, ny)) { // would it leave the board?
+          blocked.add(poly.id) // then its group cannot move
+          marked = true // check again: this may block a group behind it
+          break // no need to check the group's other robots
         }
 
-        const neighbor = tiles.get(nx + ',' + ny)
+        const neighbor = tiles.get(nx + ',' + ny) // what is on the target square now, if anything
+        // Blocked if that square holds something outside this group that will not move.
+        // A group that can move does not block, because it leaves the square this step.
         if (
-          neighbor !== undefined &&
-          neighbor.polyId !== poly.id &&
-          (neighbor.isConcrete || blocked.has(neighbor.polyId))
+          neighbor !== undefined && // the square is occupied
+          neighbor.polyId !== poly.id && // by something other than this group itself
+          (neighbor.isConcrete || blocked.has(neighbor.polyId)) // and it is a wall or a blocked group
         ) {
-          blocked.add(poly.id)
-          marked = true
-          break
+          blocked.add(poly.id) // so this group cannot move either
+          marked = true // check again for groups behind this one
+          break // done with this group
         }
       }
     }
   }
 
-  let moved = false
+  let moved = false // whether anything moved at all
+  // Blocking is settled, so move every free group together; order cannot change the result.
   for (const poly of board.polyominoes) {
-    if (blocked.has(poly.id)) continue
-    for (const tile of poly.tiles) {
-      tile.x += dx
-      tile.y += dy
+    if (blocked.has(poly.id)) continue // blocked groups stay where they are
+    for (const tile of poly.tiles) { // move each robot in the group
+      tile.x += dx // new column
+      tile.y += dy // new row
     }
-    moved = true
+    moved = true // remember that something moved
   }
 
-  return moved
+  return moved // false tells the caller the board is at rest
 }
 
 /** Settings for a command. The defaults match tumbletiles.py. */
 export interface TumbleOptions {
-  glueFunction?: GlueFunction
-  temperature?: number
+  glueFunction?: GlueFunction // how strong each glue label is
+  temperature?: number // total strength needed to stick
   /**
    * Activate glues after every step instead of once at the end. This is the
    * TumbleGlue variant in the reference, and it can bond tiles that only touch
@@ -83,19 +86,21 @@ export function tumble(
   direction: Direction,
   options: TumbleOptions = {},
 ): void {
+  // use the given glue strengths, or the defaults
   const glueFunction = options.glueFunction ?? DEFAULT_GLUE_FUNCTION
-  const temperature = options.temperature ?? DEFAULT_TEMPERATURE
+  const temperature = options.temperature ?? DEFAULT_TEMPERATURE // use the given temperature, or the default
 
+  // Optional variant that the app does not use: stick after every square.
   if (options.glueEachStep === true) {
-    activateGlues(board, glueFunction, temperature)
-    while (step(board, direction)) {
-      activateGlues(board, glueFunction, temperature)
+    activateGlues(board, glueFunction, temperature) // stick anything already touching
+    while (step(board, direction)) { // move one square while possible
+      activateGlues(board, glueFunction, temperature) // stick after that square
     }
-    return
+    return // finished, skip the normal path
   }
 
-  while (step(board, direction)) {
+  while (step(board, direction)) { // full tilt: move one square at a time until nothing can move
     // keep stepping until every polyomino is blocked
   }
-  activateGlues(board, glueFunction, temperature)
+  activateGlues(board, glueFunction, temperature) // only now do touching robots stick
 }

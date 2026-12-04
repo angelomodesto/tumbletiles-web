@@ -102,19 +102,27 @@ function uniqueName(name: string, types: Map<string, RobotType>): string {
 export type MoveMode = 'tilt' | 'step'
 
 /** A command that moves nothing returns the same state, so it is not counted and takes no undo step. */
+// One move from the screen: it takes the current state, a direction and the mode, and returns
+// the state to show next. The arrows use the chosen mode; the sequence player always tilts.
+// Example: one robot with four empty squares to its east. A tilt East moves it all four;
+// One square East moves it just one.
 export function moveState(state: SimulatorState, direction: Direction, mode: MoveMode = 'tilt'): SimulatorState {
-  const next = structuredClone(state) // work on a copy, so undo can return to the old state
+  // Work on a copy. The old state stays untouched, so undo can return to it.
+  const next = structuredClone(state)
   if (mode === 'step') { // One square mode
     step(next.board, direction) // move everything one square
     activateGlues(next.board, next.glueFunction) // then stick touching robots
   } else { // full tilt
-    // slide until nothing moves, then stick
+    // `tumble` repeats `step` until nothing can move, and only then sticks. Robots that
+    // merely pass each other on the way do not stick.
     tumble(next.board, direction, { glueFunction: next.glueFunction })
   }
+  // Did anything actually move? Compare every robot's square before and after.
   const before = state.board.polyominoes.flatMap((p) => p.tiles) // robots before the move
-  // robots after the move, by id
+  // robots after the move, looked up by id, which never changes
   const after = new Map(next.board.polyominoes.flatMap((p) => p.tiles).map((tile) => [tile.id, tile]))
-  // nothing changed place: return the old state
+  // If every robot is where it was, hand back the old state itself. `recordHistory` sees the
+  // same object and adds no undo step, and the move is not counted.
   if (before.every((tile) => after.get(tile.id)?.x === tile.x && after.get(tile.id)?.y === tile.y)) return state
   next.commands++ // count the move
   next.lastCommand = direction // remember the direction

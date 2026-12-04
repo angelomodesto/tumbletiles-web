@@ -1,3 +1,7 @@
+// The sticking engine. `activateGlues` looks for groups that touch, `canJoin` decides whether
+// two of them stick, and `join` merges them. Nothing here moves a robot.
+
+// The board types, and the lookup of what is on each square.
 import type { Board, GlueFunction, Polyomino, Tile, StickingRule } from './types'
 import { occupancy } from './board'
 
@@ -25,14 +29,17 @@ export const DEFAULT_TEMPERATURE = 1
  * worth 1; the reference throws on an unknown label and swallows the error,
  * which silently drops the bond.
  */
+// How strongly two single robots stick. 0 means they do not stick.
 function bondStrength(a: Tile, b: Tile, glueFunction: GlueFunction, rules: StickingRule[], sameTypeOnly: boolean): number {
-  // only side-by-side squares can stick (not diagonal, not apart)
+  // Only side-by-side squares can stick: one step apart, so not diagonal and not distant.
   if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== 1) return 0
-  // Same-type rule. The app always takes this line: initialState and loadState both turn it on.
-  // Two robots stick (strength 1) only if neither is a wall and both have the same type.
-  // Everything below it is the older type-rule and glue-label behaviour.
+  // The same-type rule, which decides what is stuck together in the app: neither is a wall,
+  // both have a type, and it is the same type. A robot with no type (black) never sticks.
+  // The rest of this function is the older type-rule and glue-label behaviour. It still runs
+  // while a file is being read (configurationToBoard), but loadState then splits those groups
+  // and sticks the robots again by type.
   if (sameTypeOnly) return !a.isConcrete && !b.isConcrete && a.typeId !== undefined && a.typeId === b.typeId ? 1 : 0
-  // both are robots and both have a type
+  // Older rule: both are robots and both have a type.
   if (!a.isConcrete && !b.isConcrete && (a.typeId !== undefined && b.typeId !== undefined)) {
     return rules.some(([left, right]) => // look for a rule naming this pair
       // in either order
@@ -41,6 +48,7 @@ function bondStrength(a: Tile, b: Tile, glueFunction: GlueFunction, rules: Stick
   }
   if (a.isConcrete || b.isConcrete) return 0 // walls never stick
 
+  // Glue labels: compare the two sides that face each other.
   let mine = '' // glue label on a's side that faces b
   let theirs = '' // glue label on b's side that faces a
 
@@ -70,13 +78,15 @@ function bondStrength(a: Tile, b: Tile, glueFunction: GlueFunction, rules: Stick
  * pair of tiles contributes, and the total is compared against the temperature,
  * as in Polyomino.CanJoin.
  */
+// Whether two groups stick. In the app the temperature is 1, so one touching pair of the
+// same type is enough to join the whole of both groups.
 export function canJoin(
-  a: Polyomino,
-  b: Polyomino,
-  glueFunction: GlueFunction = DEFAULT_GLUE_FUNCTION,
-  temperature: number = DEFAULT_TEMPERATURE,
-  rules: StickingRule[] = [],
-  sameTypeOnly = false,
+  a: Polyomino, // first group
+  b: Polyomino, // second group
+  glueFunction: GlueFunction = DEFAULT_GLUE_FUNCTION, // strength of each glue label
+  temperature: number = DEFAULT_TEMPERATURE, // total strength needed to stick
+  rules: StickingRule[] = [], // type pairs, for the older rule
+  sameTypeOnly = false, // the app turns this on through the board's bondingMode
 ): boolean {
   if (a.id === b.id) return false // a group cannot join itself
 
@@ -92,6 +102,7 @@ export function canJoin(
 }
 
 /** Merges b into a and removes b from the board. */
+// After this the two move as one rigid group. Moving never splits a group.
 export function join(board: Board, a: Polyomino, b: Polyomino): void {
   if (a.id === b.id) return // nothing to do for the same group
 
@@ -108,6 +119,9 @@ export function join(board: Board, a: Polyomino, b: Polyomino): void {
  * keeps going until nothing else joins, since a merge can create new contacts.
  * Mirrors Board.ActivateGlues.
  */
+// Example: three touching blue robots in a row. Pass 1 joins the first two, pass 2 joins the
+// third to them, and pass 3 finds nothing new. If the third were black or another type, it
+// would stay on its own.
 export function activateGlues(
   board: Board,
   glueFunction: GlueFunction = DEFAULT_GLUE_FUNCTION,
@@ -115,13 +129,14 @@ export function activateGlues(
 ): void {
   let changed = true // true while the last pass joined something
 
+  // The loop always ends: every extra pass follows a merge, which leaves one group fewer.
   while (changed) { // repeat until a pass joins nothing
     changed = false // assume this is the last pass
     const tiles = occupancy(board) // who is on each square now
 
     for (const poly of board.polyominoes) { // every group
       for (const tile of poly.tiles) { // every robot in it
-        const neighbors = [ // the four squares around the robot
+        const neighbors = [ // the four squares that share a side; diagonals never stick
           tiles.get(tile.x + 1 + ',' + tile.y), // right
           tiles.get(tile.x - 1 + ',' + tile.y), // left
           tiles.get(tile.x + ',' + (tile.y + 1)), // below
@@ -139,7 +154,8 @@ export function activateGlues(
           if (canJoin(poly, other, glueFunction, temperature, board.stickingRules ?? [], board.bondingMode === 'same-type')) {
             join(board, poly, other) // merge them into one
             changed = true // something changed, so do another pass
-            break // the groups changed, so stop and rebuild the lookup
+            // Start again after a merge: the list of groups and the lookup are now out of date.
+            break
           }
         }
 

@@ -350,22 +350,22 @@ describe('Bonds on the board', () => {
     expect(screen.getByText('Groups').parentElement!.textContent).toBe('Groups 3')
   })
 
-  it('moves one square per press while One square is on', () => {
+  it('moves one step per press while Single step is on', () => {
     render(<Harness />)
-    const oneSquare = screen.getByRole('button', { name: 'One square' })
-    expect(oneSquare.closest('.view-controls')).not.toBeNull()
-    expect(oneSquare.getAttribute('aria-pressed')).toBe('false')
+    const singleStep = screen.getByRole('button', { name: 'Single step' })
+    expect(singleStep.closest('.view-controls')).not.toBeNull()
+    expect(singleStep.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(cell(0, 0, 'empty'))
-    fireEvent.click(oneSquare)
-    expect(oneSquare.getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Move all robots right' }).title).toBe('Move all robots right one square (→)')
+    fireEvent.click(singleStep)
+    expect(singleStep.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: 'Move all robots right' }).title).toBe('Move all robots right one step (→)')
     fireEvent.click(screen.getByRole('button', { name: 'Move all robots right' }))
     expect(cell(1, 0, 'robot')).toBeTruthy()
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     expect(cell(2, 0, 'robot')).toBeTruthy()
     expect(screen.getByText('Commands').parentElement!.textContent).toBe('Commands 2')
-    fireEvent.click(oneSquare)
-    expect(oneSquare.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(singleStep)
+    expect(singleStep.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(screen.getByRole('button', { name: 'Move all robots right' }))
     expect(cell(14, 0, 'robot')).toBeTruthy()
   })
@@ -403,7 +403,7 @@ describe('The sequence player', () => {
   it('steps through a typed sequence with full tilts, and Start over puts the board back', () => {
     render(<Harness />)
     fireEvent.click(cell(0, 0, 'empty'))
-    fireEvent.click(screen.getByRole('button', { name: 'One square' })) // sequences ignore it
+    fireEvent.click(screen.getByRole('button', { name: 'Single step' })) // sequences ignore it
     typeSequence('e, s n')
     expect(progress()).toBe('0/3 next E')
     fireEvent.click(screen.getByRole('button', { name: 'Step' }))

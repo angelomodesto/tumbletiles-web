@@ -1,7 +1,3 @@
-// The movement engine. `step` moves everything one square. `tumble` repeats `step` until
-// nothing can move, then lets robots stick.
-
-// The offset for each direction, the board types, two board helpers and the sticking function.
 import { DELTA } from './types'
 import type { Board, Direction, GlueFunction } from './types'
 import { inBounds, occupancy } from './board'
@@ -17,108 +13,94 @@ import { DEFAULT_GLUE_FUNCTION, DEFAULT_TEMPERATURE, activateGlues } from './glu
  * first, so a whole chain of touching polyominoes is held in place by whatever
  * stops the one at the front.
  */
-// Takes the board and a direction. A "group" below is one robot, or several stuck together.
 export function step(board: Board, direction: Direction): boolean {
-  const { dx, dy } = DELTA[direction] // the offset: east is plus one column, north is minus one row
-  const tiles = occupancy(board) // lookup of what is on each square, robots and walls
-  const blocked = new Set<number>() // ids of the groups that cannot move
+  const { dx, dy } = DELTA[direction] // how far one square is in this direction
+  const tiles = occupancy(board) // what is on every square right now, robots and walls
+  const blocked = new Set<number>() // ids of the groups that can't move this step
 
-  // Find every blocked group before moving anything. Example: three touching robots heading
-  // east, the right one against the edge, checked left to right. Pass 1 blocks the right one,
-  // pass 2 the middle one, pass 3 the left one, and pass 4 finds nothing new, so none move.
-  // Away from the edge none are blocked and all three move together.
-  let marked = true // true while the last pass found a newly blocked group
-  // The loop always ends: it only repeats when a new group is blocked, and groups are limited.
-  while (marked) {
-    marked = false // assume this is the last pass
+  // Find every blocked group before moving anything. Example: three touching robots heading east,
+  // the right one against the edge. Pass 1 blocks the right one, pass 2 the middle one, pass 3 the
+  // left one, and pass 4 finds nothing new, so none of them move.
+  let marked = true // did the last pass find a newly blocked group?
+  while (marked) { // keep passing until a pass blocks nothing new
+    marked = false // assume this pass is the last one
 
-    for (const poly of board.polyominoes) { // check each group
-      if (blocked.has(poly.id)) continue // skip those already blocked
+    for (const poly of board.polyominoes) { // each group: one robot, or several stuck together
+      if (blocked.has(poly.id)) continue // already known to be blocked, so skip it
 
-      for (const tile of poly.tiles) { // each robot in the group
-        const nx = tile.x + dx // column it wants to move to
-        const ny = tile.y + dy // row it wants to move to
+      for (const tile of poly.tiles) { // check each robot in the group
+        const nx = tile.x + dx // the column this robot wants to move to
+        const ny = tile.y + dy // the row this robot wants to move to
 
-        if (!inBounds(board, nx, ny)) { // if that square is off the board
-          blocked.add(poly.id) // the whole group is blocked
-          marked = true // ask for another pass: this can block the group behind it
-          break // stop checking this group's other robots
-        }
+        if (!inBounds(board, nx, ny)) { // would this robot leave the board?
+          blocked.add(poly.id) // then its whole group is blocked
+          marked = true // check again: a group behind it may be blocked now
+          break // no need to check the rest of this group
+        } // end of the edge check
 
-        const neighbor = tiles.get(nx + ',' + ny) // otherwise, look up what is on that square
-        // Walls are not in any group, so they never appear in `blocked`.
-        // That is why `isConcrete` is checked separately.
-        if (
-          neighbor !== undefined && // the square is occupied
-          neighbor.polyId !== poly.id && // by something outside this group
-          (neighbor.isConcrete || blocked.has(neighbor.polyId)) // that is a wall or already blocked
-        ) {
-          blocked.add(poly.id) // so this group is blocked too
-          marked = true // ask for another pass: this can block the group behind it
-          break // stop checking this group's other robots
-        }
-      }
-    }
-  }
+        const neighbor = tiles.get(nx + ',' + ny) // whatever is on the target square
+        if ( // the group is blocked if that square holds:
+          neighbor !== undefined && // something,
+          neighbor.polyId !== poly.id && // from a different group,
+          (neighbor.isConcrete || blocked.has(neighbor.polyId)) // that is a wall or a blocked group
+        ) { // if all of that is true:
+          blocked.add(poly.id) // this group is blocked too
+          marked = true // check again for groups behind it
+          break // no need to check the rest of this group
+        } // end of the neighbour check
+      } // end of the robots in this group
+    } // end of the groups
+  } // every blocked group is now known
 
-  let moved = false // tracks whether anything moves
-  // Every group that is not blocked moves one square. Robots are not moved one at a time
-  // while checking, because the result would then depend on which one moved first.
-  // Nothing moves until all blocking is decided, so the order of groups changes nothing.
-  for (const poly of board.polyominoes) {
+  let moved = false // tracks whether anything moved
+  // Blocking is settled, so every free group moves at the same time; the order can't change the result.
+  for (const poly of board.polyominoes) { // move every free group
     if (blocked.has(poly.id)) continue // blocked groups stay where they are
     for (const tile of poly.tiles) { // move each robot in the group
-      tile.x += dx // new column
-      tile.y += dy // new row
-    }
-    moved = true // something moved
-  }
+      tile.x += dx // shift it one column
+      tile.y += dy // shift it one row
+    } // end of this group's robots
+    moved = true // something moved this step
+  } // end of the move
 
-  return moved // false means the board is at rest
+  return moved // false means the board is at rest, so a tilt can stop
 }
 
 /** Settings for a command. The defaults match tumbletiles.py. */
-// All optional: glue strengths, temperature, and whether to stick after every square.
 export interface TumbleOptions {
-  glueFunction?: GlueFunction // how strong each glue label is
+  glueFunction?: GlueFunction // strength of each glue label
   temperature?: number // total strength needed to stick
   /**
    * Activate glues after every step instead of once at the end. This is the
    * TumbleGlue variant in the reference, and it can bond tiles that only touch
    * while passing each other.
    */
-  glueEachStep?: boolean // the app does not use this
+  glueEachStep?: boolean // stick after every step; the app does not use this
 }
 
 /**
  * Applies a command: steps repeatedly until nothing can move, then activates
  * glues, which is what one key press does. Mirrors Board.Tumble.
  */
-// One full tilt. The app's One square mode does not come through here: `moveState` in
-// simulatorState.ts calls `step` once, then the sticking function.
 export function tumble(
-  board: Board, // the board to move
-  direction: Direction, // which way
-  options: TumbleOptions = {}, // optional settings
+  board: Board,
+  direction: Direction,
+  options: TumbleOptions = {},
 ): void {
-  // Use the given values, or the defaults.
+  // use the given glue strengths, or the defaults
   const glueFunction = options.glueFunction ?? DEFAULT_GLUE_FUNCTION
-  const temperature = options.temperature ?? DEFAULT_TEMPERATURE
+  const temperature = options.temperature ?? DEFAULT_TEMPERATURE // use the given temperature, or the default
 
-  // The variant that sticks after every square. The app does not use it.
-  if (options.glueEachStep === true) {
+  if (options.glueEachStep === true) { // the variant that sticks after every step (not used by the app)
     activateGlues(board, glueFunction, temperature) // stick anything already touching
-    while (step(board, direction)) { // move one square while possible
-      activateGlues(board, glueFunction, temperature) // stick after that square
-    }
-    return // finished, skip the normal path
-  }
+    while (step(board, direction)) { // move one step while anything can move
+      activateGlues(board, glueFunction, temperature) // stick after that step
+    } // end of the step loop
+    return // finished, so skip the normal path below
+  } // end of the variant
 
-  // The full tilt. The loop body is empty because `step` does the work in the condition,
-  // and returns false when nothing can move.
-  while (step(board, direction)) {
+  while (step(board, direction)) { // full tilt: step until nothing can move
     // keep stepping until every polyomino is blocked
-  }
-  // Only after everything stops do touching robots of the same type stick.
-  activateGlues(board, glueFunction, temperature)
+  } // end of the loop; step() does the work in its condition
+  activateGlues(board, glueFunction, temperature) // only now do touching robots of the same type stick
 }

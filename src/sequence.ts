@@ -6,9 +6,9 @@ import type { Direction } from './engine'
  * Any other character is refused, so a typo never plays a different sequence.
  */
 export function parseSequence(text: string): Direction[] {
-  const letters = text.toUpperCase().replace(/[\s,]/g, '') // upper-case it, then remove spaces and commas
-  const bad = letters.match(/[^NESW]/) // first character that is not a direction, if any
+  const letters = text.toUpperCase().replace(/[\s,]/g, '') // upper-case it and drop spaces and commas
+  const bad = letters.match(/[^NESW]/) // the first character that isn't N, E, S or W, if any
   // refuse the whole sequence and name the bad character
   if (bad) throw new Error(`A sequence uses only N, E, S and W. "${bad[0]}" is not a direction.`)
-  return [...letters] as Direction[] // split into one direction per letter
+  return [...letters] as Direction[] // split it into one direction per letter
 }

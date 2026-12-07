@@ -377,3 +377,28 @@ describe('the reset sequences that come with the reset boards', () => {
     expect(await play('ResetN2C')).toHaveLength(4)
   })
 })
+
+describe("the Cat board's sequence", () => {
+  it('builds a small picture row by row in the room, in blue on tan', async () => {
+    const { default: index } = await import('../public/presets/index.json')
+    const preset = index.presets.find((p: { id: string }) => p.id === 'Cat')! as { sequence: string }
+    const { default: xml } = await import('../public/presets/Cat.xml?raw')
+    let state = loadState(parseConfiguration(xml, parser))
+    for (const direction of parseSequence(preset.sequence)) {
+      const next = moveState(state, direction)
+      expect(next).not.toBe(state) // every tilt in the sequence moves something
+      state = next
+    }
+    // The room is the 5 by 7 area at x 33 to 37, y 17 to 23. b is a blue robot, t a tan one.
+    const tiles = state.board.polyominoes.flatMap((p) => p.tiles)
+    const room = Array.from({ length: 7 }, (_, row) => Array.from({ length: 5 }, (_, col) => {
+      const tile = tiles.find((t) => t.x === 33 + col && t.y === 17 + row)
+      return tile === undefined ? '.' : tile.color?.toUpperCase() === '#85AFCD' ? 'b' : tile.color?.toUpperCase() === '#B8B38D' ? 't' : '?'
+    }).join(''))
+    expect(room).toEqual(['btttb', 'bbbbb', 'btbtb', 'tbbbt', '.....', '.....', '.....'])
+    // The blue robots of the picture are stuck together as one piece; the tan ones never stick.
+    const picture = state.board.polyominoes.filter((p) => p.tiles.some((t) => t.x >= 33 && t.y <= 20 && t.typeId !== undefined))
+    expect(picture).toHaveLength(1)
+    expect(picture[0].tiles).toHaveLength(13) // the 13 blue squares of the picture
+  })
+})

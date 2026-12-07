@@ -9,7 +9,8 @@
       "robots": 61,
       "walls": 130,
       "bytes": 38521,
-      "description": "Robots in a walled maze. The blue, red and purple pieces stick to their own color; the tan robots never stick."
+      "description": "Robots in a walled maze. The blue, red and purple pieces stick to their own color; the tan robots never stick. Press Play to build a small blue-and-tan picture in the room on the right, one row at a time.",
+      "sequence": "ENESENESESENESESENESENWNESESENESESENESESENESESENESESENWNESESENESENESENESENESENWNESENESENENESESENENESESENESENWN"
     },
     {
       "id": "Cat2",

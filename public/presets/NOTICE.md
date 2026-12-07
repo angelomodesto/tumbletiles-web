@@ -11,6 +11,10 @@ that directory's `Reset Sequences/` folder (`E-2A.xml` and so on, renamed withou
 hyphen). Each tilt sequence in `index.json` is the contents of the matching sequence
 file there (`E-2A`, `E-2C`, `N-2A`, `N-2C`), copied unchanged.
 
+The tilt sequence stored for `Cat` is not from that repository. The upstream folder has
+none for it. It was found by a search with this project's own engine, one pixel at a time,
+and it builds a 5 by 4 picture in the room on the right. A test replays it.
+
 They are included so the simulator can reproduce the constructions used in the
 research. All credit for these configurations belongs to their authors.
 

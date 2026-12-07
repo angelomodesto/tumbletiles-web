@@ -36,6 +36,10 @@ Loading one fills in the sequence player. E-2A and E-2C start with the gadget's 
 tile in different places, and their sequences bring both boards to the same
 configuration, which a test checks tilt by tilt.
 
+**Cat** also has a sequence, but it is ours, not the research group's. It makes the board
+build a small blue-and-tan picture in its room, one row at a time, like the pattern
+builder in Figures 3 and 5 of the Full Tilt paper. A test replays it.
+
 ## Requirements
 
 **Node `^22.12.0 || ^24.0.0 || >=26.0.0`.** This is not advisory - on older

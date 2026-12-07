@@ -1,3 +1,5 @@
+// The engine's public entry point: other files import from './engine'.
+// Nothing here has logic of its own; it only re-exports the files in this folder.
 export type {
   Board,
   Direction,

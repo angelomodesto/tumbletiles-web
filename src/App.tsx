@@ -33,40 +33,42 @@ function App() {
   const [tutorialHasErased, setTutorialHasErased] = useState(false) // Remembers if the user erased an object
   const [tutorialRobots, setTutorialRobots] = useState<number[]>([]) // Stores robots placed on the tutorial board
   const [tutorialWalls, setTutorialWalls] = useState<number[]>([]) // Stores walls placed on the tutorial board
-  const [tutorialHasMoved, setTutorialHasMoved] = useState(false)
+  const [tutorialHasMoved, setTutorialHasMoved] = useState(false) // has the user tilted the board yet?
   const [tutorialTyped, setTutorialTyped] = useState<number[]>([]) // Robots with the tutorial's one type (blue)
   const [tutorialBlackTouched, setTutorialBlackTouched] = useState(false) // The black robots have touched
   const [tutorialSticking, setTutorialSticking] = useState(false) // Seen: blue pair held, black pair came apart
   const [tutorialHint, setTutorialHint] = useState('') // Explains why a click did nothing // Tracks whether the user has moved the tutorial robot
-  const [visited, setVisited] = useState(hasVisited)
+  const [visited, setVisited] = useState(hasVisited) // has this browser seen the onboarding before?
+  // the simulator's board, kept here so it survives page changes
   const [simulator, setSimulator] = useState(initialState)
   // Kept here, not in the simulator, so undo survives a visit to the tutorial.
+  // the simulator's undo history
   const [simulatorHistory, setSimulatorHistory] = useState<SimulatorState[]>([])
 
   /** Shows the landing page. */
   const showHome = () => {
-    resetTutorial()
-    setShowTutorial(false)
-    setShowDemo(false)
-    setShowSimulator(false)
+    resetTutorial() // start the tutorial fresh next time
+    setShowTutorial(false) // hide the tutorial
+    setShowDemo(false) // hide the animation
+    setShowSimulator(false) // hide the simulator
   }
 
   /** Shows onboarding, which starts with the animation. */
   const showOnboarding = () => {
-    resetTutorial()
-    setShowSimulator(false)
-    setShowTutorial(false)
-    setShowDemo(true)
+    resetTutorial() // start the tutorial fresh
+    setShowSimulator(false) // hide the simulator
+    setShowTutorial(false) // the tutorial comes after the animation
+    setShowDemo(true) // show the animation first
   }
 
   /** Shows the simulator, and remembers that onboarding has been seen. */
   const showSimulatorPage = () => {
-    resetTutorial()
-    setShowDemo(false)
-    setShowTutorial(false)
-    setShowSimulator(true)
-    markVisited()
-    setVisited(true)
+    resetTutorial() // start the tutorial fresh next time
+    setShowDemo(false) // hide the animation
+    setShowTutorial(false) // hide the tutorial
+    setShowSimulator(true) // show the simulator
+    markVisited() // remember that onboarding was seen in this browser
+    setVisited(true) // and update the page now
   }
 
   /**
@@ -74,29 +76,33 @@ function App() {
    * Forward buttons move between pages inside the app instead of leaving it and losing
    * the board. Opening an address directly shows that page too.
    */
+  // show a page by name
   const show = (page: Page) => (page === 'simulator' ? showSimulatorPage : page === 'tutorial' ? showOnboarding : showHome)()
   const navigate = (page: Page) => {
+    // the address for that page
     const url = page === 'home' ? location.pathname + location.search : `#/${page}`
+    // add it to the browser history, unless we're already there
     if (pageFromHash() !== page) window.history.pushState(null, '', url)
-    show(page)
+    show(page) // then show it
   }
-  const goHome = () => navigate('home')
-  const goToTutorial = () => navigate('tutorial')
-  const goToSimulator = () => navigate('simulator')
+  const goHome = () => navigate('home') // header link: home
+  const goToTutorial = () => navigate('tutorial') // header link: tutorial
+  const goToSimulator = () => navigate('simulator') // header link: simulator
   useEffect(() => {
-    const onPop = () => show(pageFromHash())
-    if (pageFromHash() !== 'home') onPop()
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
+    const onPop = () => show(pageFromHash()) // Back/Forward: show the page the address names
+    if (pageFromHash() !== 'home') onPop() // opening a page's address directly shows it
+    window.addEventListener('popstate', onPop) // listen for Back and Forward
+    return () => window.removeEventListener('popstate', onPop) // stop listening when the app closes
     // Runs once: show() only sets state, so the first render's copy is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Edits live only in this tab, so ask before the tab is closed, reloaded or left.
   useEffect(() => {
-    if (!simulatorHistory.length) return
+    if (!simulatorHistory.length) return // no edits yet: nothing to lose
+    // ask the browser to confirm leaving
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
+    window.addEventListener('beforeunload', warn) // warn before closing or reloading
+    return () => window.removeEventListener('beforeunload', warn) // stop warning when there's nothing to lose
   }, [simulatorHistory.length])
 
   /**
@@ -118,18 +124,18 @@ function App() {
 
   /** Puts the tutorial back to its first step with an empty board. */
   const resetTutorial = () => {
-    setTutorialStep(1)
-    setTutorialRobots([])
-    setTutorialWalls([])
-    setTutorialHasMoved(false)
-    setTutorialTyped([])
-    setTutorialBlackTouched(false)
-    setTutorialSticking(false)
-    setTutorialWallPlaced(false)
-    setTutorialRobotPlaced(false)
-    setTutorialHasErased(false)
-    setTutorialTool('wall')
-    setTutorialHint('')
+    setTutorialStep(1) // back to step 1
+    setTutorialRobots([]) // no robots
+    setTutorialWalls([]) // no walls
+    setTutorialHasMoved(false) // not tilted yet
+    setTutorialTyped([]) // no typed robots
+    setTutorialBlackTouched(false) // the black pair hasn't touched
+    setTutorialSticking(false) // sticking not seen yet
+    setTutorialWallPlaced(false) // wall step not done
+    setTutorialRobotPlaced(false) // robot step not done
+    setTutorialHasErased(false) // erase step not done
+    setTutorialTool('wall') // start with the wall tool
+    setTutorialHint('') // no hint
   }
 
   /** Leaves for the landing page. */
@@ -149,21 +155,21 @@ function App() {
    * matches what the instructions ask for.
    */
   const goToTutorialStep = (step: number) => {
-    if (step === 6) loadStickingBoard()
-    setTutorialStep(step)
+    if (step === 6) loadStickingBoard() // step 6 starts on its prepared board
+    setTutorialStep(step) // show that step
     setTutorialHint('') // A hint belongs to the step that produced it
-    const tool = TOOL_FOR_STEP[step]
-    if (tool !== undefined) setTutorialTool(tool)
+    const tool = TOOL_FOR_STEP[step] // the one tool this step allows
+    if (tool !== undefined) setTutorialTool(tool) // select it
   }
 
   /** Sets up the sticking step: a blue pair with one type, a black pair with none, two ledges. */
   function loadStickingBoard() {
-    setTutorialRobots([...STICKING_BOARD.typed, ...STICKING_BOARD.untyped])
-    setTutorialTyped(STICKING_BOARD.typed)
-    setTutorialWalls(STICKING_BOARD.walls)
-    setTutorialBlackTouched(false)
-    setTutorialSticking(false)
-    setTutorialHint('')
+    setTutorialRobots([...STICKING_BOARD.typed, ...STICKING_BOARD.untyped]) // put the prepared robots back
+    setTutorialTyped(STICKING_BOARD.typed) // mark the blue pair as typed
+    setTutorialWalls(STICKING_BOARD.walls) // the two wall ledges
+    setTutorialBlackTouched(false) // the black pair hasn't touched yet
+    setTutorialSticking(false) // the step isn't done yet
+    setTutorialHint('') // clear any hint
   }
 
   /**
@@ -173,39 +179,42 @@ function App() {
    * no type is the null label. So the steps show what the simulator does.
    */
   const applyTutorialMove = (direction: Direction) => {
-    const board = createBoard(TUTORIAL_SIZE, TUTORIAL_SIZE)
-    board.robotTypes = [{ id: 'blue', label: 'Blue', color: TUTORIAL_TYPE_COLOR }]
-    board.stickingRules = [['blue', 'blue']]
-    board.bondingMode = 'same-type'
+    const board = createBoard(TUTORIAL_SIZE, TUTORIAL_SIZE) // a fresh board the tutorial's size
+    board.robotTypes = [{ id: 'blue', label: 'Blue', color: TUTORIAL_TYPE_COLOR }] // one type: blue
+    board.stickingRules = [['blue', 'blue']] // blue sticks to blue
+    board.bondingMode = 'same-type' // only same types stick, as in the simulator
 
-    tutorialWalls.forEach((cell) => {
-      const { x, y } = fromIndex(cell, TUTORIAL_SIZE)
-      addConcrete(board, x, y)
-    })
+    tutorialWalls.forEach((cell) => { // add the walls
+      const { x, y } = fromIndex(cell, TUTORIAL_SIZE) // cell number to x and y
+      addConcrete(board, x, y) // place the wall
+    }) // end of the walls
 
-    tutorialRobots.forEach((cell) => {
-      const { x, y } = fromIndex(cell, TUTORIAL_SIZE)
-      const tile = addTile(board, x, y)
-      if (tile && tutorialTyped.includes(cell)) tile.typeId = 'blue'
-    })
+    tutorialRobots.forEach((cell) => { // add the robots
+      const { x, y } = fromIndex(cell, TUTORIAL_SIZE) // cell number to x and y
+      const tile = addTile(board, x, y) // place the robot
+      if (tile && tutorialTyped.includes(cell)) tile.typeId = 'blue' // give typed robots the blue type
+    }) // end of the robots
 
     // Typed robots that touch are always stuck (bonds never break); black ones never are.
-    activateGlues(board, {})
-    tumble(board, direction, { glueFunction: {} })
+    activateGlues(board, {}) // stick robots that already touch
+    tumble(board, direction, { glueFunction: {} }) // tilt with the same engine as the simulator
 
-    const tiles = board.polyominoes.flatMap((poly) => poly.tiles)
-    setTutorialRobots(tiles.map((tile) => toIndex(tile, TUTORIAL_SIZE)))
+    const tiles = board.polyominoes.flatMap((poly) => poly.tiles) // where the robots ended up
+    setTutorialRobots(tiles.map((tile) => toIndex(tile, TUTORIAL_SIZE))) // save their new squares
+    // and which ones are blue
     setTutorialTyped(tiles.filter((tile) => tile.typeId === 'blue').map((tile) => toIndex(tile, TUTORIAL_SIZE)))
 
-    if (tutorialStep === 6) {
-      const black = tiles.filter((tile) => tile.typeId === undefined)
+    if (tutorialStep === 6) { // step 6 checks what stuck:
+      const black = tiles.filter((tile) => tile.typeId === undefined) // the black robots
+      // are any two black robots touching?
       const blackTouching = black.some((a) => black.some((b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1))
-      const blueStuck = board.polyominoes.some((poly) => poly.tiles.length > 1)
-      const touched = tutorialBlackTouched || blackTouching
-      setTutorialBlackTouched(touched)
+      const blueStuck = board.polyominoes.some((poly) => poly.tiles.length > 1) // is the blue pair one piece?
+      const touched = tutorialBlackTouched || blackTouching // have the black robots ever touched?
+      setTutorialBlackTouched(touched) // remember it
       // Done once the blue pair is one piece and the black pair, having touched, came apart.
+      // done: blue stayed stuck, and black came apart
       if (blueStuck && touched && !blackTouching) setTutorialSticking(true)
-    }
+    } // end of the step 6 check
     setTutorialHasMoved(true) // Records that the step is done
   }
 

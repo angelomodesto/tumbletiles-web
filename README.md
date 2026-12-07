@@ -36,6 +36,10 @@ Loading one fills in the sequence player. E-2A and E-2C start with the gadget's 
 tile in different places, and their sequences bring both boards to the same
 configuration, which a test checks tilt by tilt.
 
+**Cat** also has a sequence, but it is ours, not the research group's. It makes the board
+build a small blue-and-tan picture in its room, one row at a time, like the pattern
+builder in Figures 3 and 5 of the Full Tilt paper. A test replays it.
+
 ## Requirements
 
 **Node `^22.12.0 || ^24.0.0 || >=26.0.0`.** This is not advisory - on older
@@ -98,7 +102,7 @@ component tests later will mean introducing a `jsdom` environment.
   type. Different types and untyped robots never bond, even if imported side
   glues match. Walls never bond. There is no partner-rule editor.
 - **Bonds:** movement keeps existing same-type assemblies rigid and activates
-  new bonds after a tumble, or after each square in One square mode. Applying a type, deleting or moving tiles rebuilds
+  new bonds after a tumble, or after each step in Single step mode. Applying a type, deleting or moving tiles rebuilds
   assemblies. Imported configurations are rebuilt using this same-type policy,
   replacing saved cross-type or untyped assemblies. Desktop files have no
   types. A color becomes a type only when two of its robots would stick to each
@@ -126,17 +130,17 @@ component tests later will mean introducing a `jsdom` environment.
 - **Tilt:** the arrow pad in the board's bottom-right corner (or the arrow keys)
   moves every robot. On narrow screens the pad sits under the board. A tilt that moves
   nothing is not counted as a command and takes no undo step.
-- **One square:** a toolbar button that sets how far each tilt goes. Off (the default),
+- **Single step:** a toolbar button that sets how far each tilt goes. Off (the default),
   robots slide until nothing can move, then robots that touch stick. On (highlighted),
-  every robot moves one square (one step of the tilt model) and robots that touch
-  stick after that square. Pressing the same arrow until nothing moves can
-  therefore bond robots that a single full tilt slides past. Each square counts as one
+  every robot moves one step (one step of the tilt model) and robots that touch
+  stick after that step. Pressing the same arrow until nothing moves can
+  therefore bond robots that a single full tilt slides past. Each step counts as one
   command and one undo step.
 - **Sequence player:** the row under the status bar plays a tilt sequence, typed or
   pasted (letters N, E, S, W; spaces, commas and case are ignored, anything else is
   refused), or filled in by a preset that has one. **Play** runs one tilt every 0.4 s,
   **Step** plays one, and **Start over** puts back the board from before the first
-  tilt. Sequence letters are always full tilts, even with One square on. Each tilt is
+  tilt. Sequence letters are always full tilts, even with Single step on. Each tilt is
   an ordinary command, so it is counted and can be undone.
 - **View:** the toolbar above the board zooms with +/− from 50% up to whatever
   gives 30px squares, relative to the fitted cell size. **Pan (H)** or
